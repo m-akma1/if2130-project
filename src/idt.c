@@ -1,0 +1,17 @@
+#include "header/cpu/idt.h"
+void set_interrupt_gate(uint8_t int_vector, void *handler_address, uint16_t gdt_seg_selector, uint8_t privilege){
+    struct IDTGate *entry=&_idt_idtr.address->table[int_vector];
+    entry->offset_low=0xffff&(uint32_t)handler_address;
+    entry->offset_high= ((uint32_t)handler_address >>16) &0xFFFF;
+    entry->selector=gdt_seg_selector;
+    entry->zero=0;
+    entry->type_attributes=0x8E | ((privilege & 0x3) << 5);
+}
+void initialize_idt(void){
+    for (int i = 0; i < ISR_STUB_TABLE_LIMIT; i++)
+    {
+        set_interrupt_gate(i,isr_stub_table[i],0x08,0);
+    }
+    _idt_idtr.size = (uint16_t)(sizeof(struct IDTGate) * IDT_MAX_ENTRY_COUNT - 1);
+    __asm__ volatile ("lidt %0" : : "m" (_idt_idtr));
+}
