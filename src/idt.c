@@ -15,4 +15,5 @@ void initialize_idt(void){
     }
     _idt_idtr.size = (uint16_t)(sizeof(struct IDTGate) * IDT_MAX_ENTRY_COUNT - 1);
     __asm__ volatile ("lidt %0" : : "m" (_idt_idtr));
+    __asm__ volatile("sti");
 }
