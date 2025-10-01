@@ -35,7 +35,14 @@ struct SegmentDescriptor {
     uint8_t type_bit   : 4;
     uint8_t non_system : 1;
     // TODO : Continue SegmentDescriptor definition
-
+    uint8_t dpl             : 2; // Discriptor privilage level
+    uint8_t p               : 1; // Segment Present
+    uint8_t segment_limit   : 4; // Segment limit
+    uint8_t avl             : 1; // Avaible for use by system software
+    uint8_t l               : 1; // long mode flag
+    uint8_t db              : 1; // size flag
+    uint8_t g               : 1; // Glanularity flag
+    uint8_t base_high; 
 } __attribute__((packed));
 
 /**
