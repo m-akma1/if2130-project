@@ -4,7 +4,8 @@
         "string.h": "c",
         "framebuffer.h": "c",
         "stddef.h": "c",
-        "portio.h": "c"
+        "portio.h": "c",
+        "interrupt.h": "c"
         "stdint.h": "c"
     },
 }
