@@ -7,6 +7,7 @@
 void kernel_setup(void) {
     uint32_t a;
     uint32_t volatile b = 0x0000BABE;
+    load_gdt(&_gdt_gdtr);
     __asm__("mov $0xCAFE0000, %0" : "=r"(a));
     framebuffer_write(2,1,'A',0x0,15);
     framebuffer_clear();
