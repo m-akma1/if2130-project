@@ -126,28 +126,45 @@ TeiOS sudah dikonfigurasi untuk development menggunakan Visual Studio Code denga
 
 ## ✅ Fitur yang Telah Dibuat
 
-**Kernel Dasar:**
+### 🖥️ **Kernel Dasar**
 - **Multiboot Header**: Kernel entry point sesuai Multiboot specification
-- **Kernel Setup Function**: `kernel_setup()` dengan infinite loop
+- **Kernel Setup Function**: `kernel_setup()` dengan complete initialization
 - **Assembly Entry Point**: `kernel-entrypoint.s` untuk bootstrap
 - **Custom Linker Script**: Memory layout dengan section alignment 4KB
 
-**Memory Management:**
+### 🧠 **Memory Management**
 - **GDT (Global Descriptor Table)**: 
-  - Null descriptor (required)
-  - Kernel code segment (executable, ring 0)
-  - Kernel data segment (writable, ring 0)
+  - Null descriptor, kernel code segment, kernel data segment
   - GDTR setup dengan `load_gdt()` function
 - **Basic Memory Layout**: Load address di 0x00100000 (1MB)
 
-**Standard Library:**
-- **String Operations**: `memset()`, `memcpy()`, `memcmp()`, `memmove()`
-- **Header Structure**: Modular header organization
+### ⚡ **Interrupt System**
+- **IDT (Interrupt Descriptor Table)**: Complete IDT setup dengan 256 entries
+- **PIC Remapping**: Programmable Interrupt Controller configuration
+- **Interrupt Handlers**: Assembly interrupt stubs dan C handlers
+- **IRQ Management**: Interrupt acknowledgment dan masking
 
-**Development Environment:**
+### ⌨️ **Input/Output**
+- **Keyboard Driver**: 
+  - PS/2 keyboard support dengan scancode mapping
+  - Keyboard state management (activate/deactivate)
+  - Complete ASCII translation table
+- **Framebuffer Display**:
+  - VGA text mode 80x25 dengan color support
+  - Character writing, cursor positioning, screen clearing
+  - Foreground dan background color control
+- **Port I/O**: Low-level hardware communication (`in`/`out` functions)
+
+### 📚 **Standard Library**
+- **String Operations**: `memset()`, `memcpy()`, `memcmp()`, `memmove()`
+- **Memory Management**: Basic memory manipulation functions
+- **Header Structure**: Modular dan organized header files
+
+### 🔧 **Development Environment**
 - **Build System**: Makefile dengan cross-compilation ke i386
 - **VS Code Integration**: Tasks, debugging, dan IntelliSense
 - **QEMU Support**: Emulation dengan remote debugging via GDB
+- **Assembly Integration**: NASM support untuk low-level programming
 
 ---
 
