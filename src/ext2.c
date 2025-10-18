@@ -327,9 +327,6 @@ void create_ext2(void){
         bgdt.table[i].bg_free_inodes_count = INODES_PER_GROUP;
         bgdt.table[i].bg_used_dirs_count = 0;
     }
-    bgdt.table[0].bg_free_inodes_count = INODES_PER_GROUP - 1;
-    bgdt.table[0].bg_used_dirs_count = 1;
-    
     write_blocks(&bgdt, 2, 1);
     
     // 4. Initialize bitmaps for each block group
@@ -355,17 +352,22 @@ void create_ext2(void){
         write_blocks(&inode_table, bgdt.table[group].bg_inode_table, 1);
     }
     
-    // 5. Create root directory (inode 1)
+    // 5. Allocate root inode and create root directory
+    uint32_t root_inode_num = allocate_node();
     struct EXT2Inode root_inode = {0};
     // Initialize root directory table
-    init_directory_table(&root_inode, 1, 1); // Root is its own parent
-    
-    // 6. Save root inode to inode table (you'll need to implement sync_node)
-    sync_node(&root_inode, 1);
+    init_directory_table(&root_inode, root_inode_num, root_inode_num); // Root is its own parent
+
+    // 6. Save root inode to inode table
+    sync_node(&root_inode, root_inode_num);
 }             
 // → Creates EXT2Superblock, EXT2BlockGroupDescriptorTable, root directory
 
-void initialize_filesystem_ext2(void); 
+void initialize_filesystem_ext2(void){
+    if(is_empty_storage()){
+        create_ext2(); 
+    }
+} 
 // → Entry point: calls is_empty_storage() then create_ext2() if needed
 
 /* =================== HIGH-LEVEL OPERATIONS (EXT2DriverRequest) =================== */
