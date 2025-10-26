@@ -26,11 +26,11 @@ extern struct PageDirectory _paging_kernel_page_directory;
 struct PageDirectoryEntryFlag {
     uint8_t present_bit           : 1;
     uint8_t write_bit             : 1; 
-    uint8_t us                    : 1;
-    uint8_t pwt                   : 1;
-    uint8_t pcd                   : 1;
-    uint8_t accessed              : 1;
-    uint8_t dirty                 : 1;
+    uint8_t us_bit                : 1;
+    uint8_t pwt_bit               : 1;
+    uint8_t pcd_bit               : 1;
+    uint8_t accessed_bit          : 1;
+    uint8_t dirty_bit             : 1;
     uint8_t use_pagesize_4_mb     : 1;
 } __attribute__((packed));
 
@@ -50,11 +50,11 @@ struct PageDirectoryEntryFlag {
 struct PageDirectoryEntry {
     struct PageDirectoryEntryFlag flag;
     uint16_t global_page    : 1;
-    uint32_t ignored9       : 3;
-    uint32_t pat            : 1;
-    uint32_t higher_address : 8;
-    uint32_t reserved       : 1;    
-    uint32_t lower_address  : 10;    
+    uint16_t ignored        : 3;
+    uint16_t pat            : 1;
+    uint16_t higher_address : 8;
+    uint16_t reserved       : 1;    
+    uint16_t lower_address  : 10;    
 } __attribute__((packed));
 
 /**

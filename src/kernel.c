@@ -6,11 +6,11 @@
 #include "header/cpu/interrupt.h"
 #include "header/driver/keyboard.h"
 #include "header/text/framebuffer.h"
+#include "header/paging/paging.h"
 
 void kernel_setup(void) {
     uint32_t a;
     uint32_t volatile b = 0x0000BABE;
-    load_gdt(&_gdt_gdtr);
     pic_remap();
     initialize_idt();
     __asm__("mov $0xCAFE0000, %0" : "=r"(a));
