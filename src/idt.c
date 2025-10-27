@@ -1,5 +1,6 @@
 #include "header/cpu/idt.h"
 struct IDTR _idt_idtr;
+static struct InterruptDescriptorTable _idt_table __attribute__((aligned(0x1000)));
 void set_interrupt_gate(uint8_t int_vector, void *handler_address, uint16_t gdt_seg_selector, uint8_t privilege){
     struct IDTGate *entry=&_idt_idtr.address->table[int_vector];
     entry->offset_low=0xffff&(uint32_t)handler_address;
