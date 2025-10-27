@@ -9,6 +9,7 @@
 #include "header/paging/paging.h"
 
 void kernel_setup(void) {
+    load_gdt(&_gdt_gdtr);
     uint32_t a;
     uint32_t volatile b = 0x0000BABE;
     pic_remap();
