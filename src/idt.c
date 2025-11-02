@@ -10,11 +10,13 @@ void set_interrupt_gate(uint8_t int_vector, void *handler_address, uint16_t gdt_
     entry->type_attributes=0x8E | ((privilege & 0x3) << 5);
 }
 void initialize_idt(void){
+    _idt_idtr.size = (uint16_t)(sizeof(struct IDTGate) * IDT_MAX_ENTRY_COUNT - 1);
+    _idt_idtr.address = &_idt_table;
     for (int i = 0; i < ISR_STUB_TABLE_LIMIT; i++)
     {
         set_interrupt_gate(i,isr_stub_table[i],0x08,0);
     }
-    _idt_idtr.size = (uint16_t)(sizeof(struct IDTGate) * IDT_MAX_ENTRY_COUNT - 1);
+
     __asm__ volatile ("lidt %0" : : "m" (_idt_idtr));
     __asm__ volatile("sti");
 }
