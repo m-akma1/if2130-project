@@ -42,3 +42,43 @@ int get_cursor_x(uint16_t pos){
 int get_cursor_y(uint16_t pos){
     return pos/80;
     }
+void print(char s[]){
+    int i=0;
+    uint16_t pos=get_cursor_position();
+    int x=get_cursor_x(pos);
+    int y=get_cursor_y(pos);
+    while(s[i]!=0x0){
+        if(s[i]=='\n'){
+            y++;
+            x=0;
+            i++;
+            framebuffer_set_cursor(y,x);
+            pos=get_cursor_position();
+
+        } else{
+        framebuffer_write(y,x,s[i],0xf,0x0);
+        x++;
+        framebuffer_set_cursor(y,x);
+        i++;}
+    }
+}
+void puts(char *buf,uint32_t len, uint32_t color){
+    uint16_t pos=get_cursor_position();
+    int x=get_cursor_x(pos);
+    int y=get_cursor_y(pos);    
+    for (uint32_t i = 0; i < len; i++)
+    {
+        if(buf[i]=='\n'){
+            y++;
+            x=0;
+            pos=get_cursor_position();
+
+        } else if(buf[i]==0){
+            break;
+        }else{
+            framebuffer_write(y,x,buf[i],(color>>8)&0xf,color&0xf);
+            x++;
+        }
+    }
+    framebuffer_set_cursor(y,x);
+}

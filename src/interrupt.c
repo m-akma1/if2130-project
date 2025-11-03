@@ -1,6 +1,10 @@
 #include "header/cpu/interrupt.h"
 #include "header/driver/keyboard.h"
 #include "header/cpu/gdt.h"
+#include "header/filesystem/ext2.h"
+#include "header/stdlib/string.h"
+#include "header/text/framebuffer.h"
+
 void io_wait(void) {
     out(0x80, 0);
 }
@@ -37,6 +41,28 @@ void pic_remap(void) {
 void activate_keyboard_interrupt(void) {
     out(PIC1_DATA, in(PIC1_DATA) & ~(1 << IRQ_KEYBOARD));
 }
+void syscall(struct InterruptFrame frame) {
+    switch (frame.cpu.general.eax) {
+        case 0:
+            *((int8_t*) frame.cpu.general.ecx) = read(
+                *(struct EXT2DriverRequest*) frame.cpu.general.ebx
+            );
+            break;
+        case 4:
+            get_keyboard_buffer((char*) frame.cpu.general.ebx);
+            break;
+        case 6:
+            puts(
+                (char*) frame.cpu.general.ebx, 
+                frame.cpu.general.ecx, 
+                frame.cpu.general.edx
+            ); // Assuming puts() exist in kernel
+            break;
+        case 7: 
+            keyboard_state_activate();
+            break;
+    }
+}
 
 void main_interrupt_handler(struct InterruptFrame frame){
     switch (frame.int_number)
@@ -44,6 +70,9 @@ void main_interrupt_handler(struct InterruptFrame frame){
     case 0x21:
         keyboard_isr();
         pic_ack(frame.int_number);
+        break;
+    case 0x30:
+        syscall(frame);
         break;
     case 0x80:
         break;

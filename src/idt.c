@@ -14,7 +14,11 @@ void initialize_idt(void){
     _idt_idtr.address = &_idt_table;
     for (int i = 0; i < ISR_STUB_TABLE_LIMIT; i++)
     {
-        set_interrupt_gate(i,isr_stub_table[i],0x08,0);
+        if(i==0x30){
+           set_interrupt_gate(i,isr_stub_table[i],0x08,3); 
+        } else {
+            set_interrupt_gate(i,isr_stub_table[i],0x08,0);
+        }
     }
 
     __asm__ volatile ("lidt %0" : : "m" (_idt_idtr));

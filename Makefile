@@ -35,7 +35,7 @@ disk:
 kernel: 
 	@$(ASM) $(AFLAGS) $(SOURCE_FOLDER)/kernel-entrypoint.s -o $(OUTPUT_FOLDER)/kernel-entrypoint.o
 	@$(ASM) $(AFLAGS) $(SOURCE_FOLDER)/intsetup.s -o $(OUTPUT_FOLDER)/intsetup.o
-	@for file in $$(find $(SOURCE_FOLDER) -name "*.c" -not -path "$(SOURCE_FOLDER)/external/*"); do $(CC) $(CFLAGS) $$file -o $(OUTPUT_FOLDER)/$$(basename $$file .c).o; done
+	@for file in $$(find $(SOURCE_FOLDER) -name "*.c" -not -path "$(SOURCE_FOLDER)/external/*" -not -path "$(SOURCE_FOLDER)/usermode/*"); do $(CC) $(CFLAGS) $$file -o $(OUTPUT_FOLDER)/$$(basename $$file .c).o; done
 	@$(LIN) $(LFLAGS) bin/*.o -o $(OUTPUT_FOLDER)/kernel
 	@echo Linking object files and generate elf32...
 	@rm -f *.o
