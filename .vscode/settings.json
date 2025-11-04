@@ -11,6 +11,8 @@
         "__file.h": "c",
         "ext2.h": "c",
         "kernel-entrypoint.h": "c",
-        "paging.h": "c"
+        "paging.h": "c",
+        "stdio.h": "c",
+        "syscall.h": "c"
     },
 }
