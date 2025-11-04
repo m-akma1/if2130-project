@@ -77,14 +77,49 @@ void ls(int currentnode){
     }
     puts("\n\0");
 }
+void cd(char dirname[], int *currentnode){
+    
+    struct BlockBuffer      bl[2]   = {0};
+    struct EXT2DriverRequest request = {
+        .buf                   = &bl,
+        .name                  = dirname,
+        .parent_inode          = *currentnode,
+        .buffer_size           = BLOCK_SIZE * 16,
+        .name_len =     strlen(dirname),
+        .is_directory=true,
+    };
+    int retcode;
+    syscall(1, (uint32_t) &request, (uint32_t) &retcode, 0);
+    struct EXT2DirectoryEntry *entry = get_directory_entry(request.buf, 0);    
+    *currentnode=entry->inode;
+}
+void mkdir(char dirname[], int currentnode){
+    struct BlockBuffer      bl   = {0};
+    struct EXT2DriverRequest request = {
+        .buf                   = &bl,
+        .name                  = dirname,
+        .parent_inode          = currentnode,
+        .buffer_size           = BLOCK_SIZE,
+        .name_len =     strlen(dirname),
+        .is_directory=true,
+    };
+    int retcode;
+    syscall(2, (uint32_t) &request, (uint32_t) &retcode, 0);
+}
 int main(void) {
     char buf[999];
     puts("hai\n");
-    while(1){    gets(buf);
+    int currentnode=1;
+    while(1){    
+        gets(buf);
         if(!memcmp(buf,"cat",3)){
-            cat(buf+4,1);
+            cat(buf+4,currentnode);
         }else if(!memcmp(buf,"ls",2)){
-            ls(1);
+            ls(currentnode);
+        }else if(!memcmp(buf,"cd",2)){
+            cd(buf+3,&currentnode);
+        } else if(!memcmp(buf,"mkdir",5)){
+            mkdir(buf+6,currentnode);
         }
     }
     return 0;

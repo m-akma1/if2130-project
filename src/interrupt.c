@@ -51,6 +51,9 @@ void syscall(struct InterruptFrame frame) {
         case 1:
             *((uint32_t*) frame.cpu.general.ecx) = read_directory((struct EXT2DriverRequest*) frame.cpu.general.ebx);
             break;
+        case 2:
+            *((uint32_t*) frame.cpu.general.ecx) = write((struct EXT2DriverRequest*) frame.cpu.general.ebx);
+            break;
         case 4:
             get_keyboard_buffer((char*) frame.cpu.general.ebx);
             break;

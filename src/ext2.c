@@ -1018,7 +1018,7 @@ int8_t write(struct EXT2DriverRequest *request){
     next_entry->rec_len = available_space - entry->rec_len;
     
     // 6. Handle directory vs file creation
-    if (request->buffer_size == 0 && request->is_directory) {
+    if (request->is_directory) {
         // Create directory
         entry->file_type = EXT2_FT_DIR;
         
