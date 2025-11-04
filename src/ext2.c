@@ -946,7 +946,6 @@ int8_t write(struct EXT2DriverRequest *request){
         uint32_t current_dir_blocks = (parent_inode->i_size + BLOCK_SIZE - 1) / BLOCK_SIZE;
         
         // Expand directory by one block using allocate_node_blocks
-        uint32_t old_size = parent_inode->i_size;
         parent_inode->i_size += BLOCK_SIZE;
         
         // Create empty directory block data
