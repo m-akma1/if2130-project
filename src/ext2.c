@@ -965,17 +965,8 @@ int8_t write(struct EXT2DriverRequest *request){
         insertion_block_idx = current_dir_blocks;
     }
     
-    uint16_t available_space = insertion_entry->rec_len;
-    
-    // 4. Create new entry
-    struct EXT2DirectoryEntry *new_entry = insertion_entry;
-    new_entry->name_len = request->name_len;
-    memcpy(get_entry_name(new_entry), request->name, request->name_len);
-    new_entry->rec_len=get_entry_record_len(request->name_len);
-    get_next_directory_entry(new_entry)->rec_len=available_space-new_entry->rec_len;
-    // 6. Allocate new inode
+    // 4. Allocate new inode for the entry
     uint32_t new_inode_num = allocate_node();
-    new_entry->inode = new_inode_num;
     
     struct EXT2Inode new_inode = {0};
     
@@ -1003,10 +994,33 @@ int8_t write(struct EXT2DriverRequest *request){
     uint8_t dir_block[BLOCK_SIZE];
     read_blocks(dir_block, actual_block_num, 1);
     
+    // Find the insertion point in the actual dir_block
+    struct EXT2DirectoryEntry *entry = get_directory_entry(dir_block, 0);
+    uint32_t offset = 0;
+    
+    while (offset < BLOCK_SIZE && entry->inode != 0) {
+        offset += entry->rec_len;
+        entry = get_next_directory_entry(entry);
+    }
+    
+    // Now entry points to the empty entry in the actual dir_block
+    uint16_t available_space = entry->rec_len;
+    
+    // Create new entry in the actual directory block
+    entry->inode = new_inode_num;
+    entry->name_len = request->name_len;
+    entry->rec_len = get_entry_record_len(request->name_len);
+    memcpy(get_entry_name(entry), request->name, request->name_len);
+    
+    // Update the next entry's rec_len to fill remaining space
+    struct EXT2DirectoryEntry *next_entry = get_next_directory_entry(entry);
+    next_entry->inode = 0;
+    next_entry->rec_len = available_space - entry->rec_len;
+    
     // 6. Handle directory vs file creation
     if (request->buffer_size == 0 && request->is_directory) {
         // Create directory
-        new_entry->file_type = EXT2_FT_DIR;
+        entry->file_type = EXT2_FT_DIR;
         
         // Write updated parent directory block first
         write_blocks(dir_block, actual_block_num, 1);
@@ -1021,7 +1035,7 @@ int8_t write(struct EXT2DriverRequest *request){
         
     } else {
         // Create file
-        new_entry->file_type = EXT2_FT_REG_FILE;
+        entry->file_type = EXT2_FT_REG_FILE;
         
         // Write updated parent directory block first
         write_blocks(dir_block, actual_block_num, 1);
