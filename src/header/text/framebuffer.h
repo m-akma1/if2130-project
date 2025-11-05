@@ -44,6 +44,13 @@ void framebuffer_set_cursor(uint8_t r, uint8_t c);
  *
  */
 void framebuffer_clear(void);
+
+/**
+ * Scroll the framebuffer content up by one line.
+ * All lines move up, and the bottom line is cleared.
+ */
+void framebuffer_scroll_up(void);
+
 uint16_t get_cursor_position(void);
 void puts(char *buf,uint32_t len, uint32_t color);
 #endif

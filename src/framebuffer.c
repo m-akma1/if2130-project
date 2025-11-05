@@ -25,6 +25,20 @@ void framebuffer_clear(void) {
     }
     
 }
+
+void framebuffer_scroll_up(void) {
+    memmove(FRAMEBUFFER_MEMORY_OFFSET,                     
+            FRAMEBUFFER_MEMORY_OFFSET + (80 * 2),         
+            24 * 80 * 2);                                 
+    
+    uint8_t *last_line = FRAMEBUFFER_MEMORY_OFFSET + (24 * 80 * 2);
+    
+    memset(last_line, 0x20, 160); 
+    
+    for (int i = 1; i < 160; i += 2) {
+        last_line[i] = 0xb7;  
+    } 
+}
 uint16_t get_cursor_position(void) {
     uint16_t pos = 0;
 
@@ -51,15 +65,29 @@ void print(char s[]){
         if(s[i]=='\n'){
             y++;
             x=0;
-            i++;
+            // Handle scrolling when reaching bottom of screen
+            if (y >= 25) {
+                framebuffer_scroll_up();
+                y = 24; // Stay on last row
+            }
             framebuffer_set_cursor(y,x);
-            pos=get_cursor_position();
-
+            i++;
         } else{
-        framebuffer_write(y,x,s[i],0xf,0x0);
-        x++;
-        framebuffer_set_cursor(y,x);
-        i++;}
+            // Handle line wrapping
+            if (x >= 80) {
+                y++;
+                x = 0;
+                // Handle scrolling when reaching bottom of screen
+                if (y >= 25) {
+                    framebuffer_scroll_up();
+                    y = 24; // Stay on last row
+                }
+            }
+            framebuffer_write(y,x,s[i],0xf,0x0);
+            x++;
+            framebuffer_set_cursor(y,x);
+            i++;
+        }
     }
 }
 void puts(char *buf,uint32_t len, uint32_t color){
@@ -68,14 +96,33 @@ void puts(char *buf,uint32_t len, uint32_t color){
     int y=get_cursor_y(pos);    
     for (uint32_t i = 0; i < len; i++)
     {
-        if(buf[i]=='\n'){
+        if(buf[i]=='\b'){
+            if(x!=0){
+                x--;
+                framebuffer_write(y,x,0x20,(color>>8)&0xf,color&0xf);
+            }
+        }
+        else if(buf[i]=='\n'){
             y++;
             x=0;
-            pos=get_cursor_position();
-
+            // Handle scrolling when reaching bottom of screen
+            if (y >= 25) {
+                framebuffer_scroll_up();
+                y = 24; // Stay on last row
+            }
         } else if(buf[i]==0){
             break;
         }else{
+            // Handle line wrapping
+            if (x >= 80) {
+                y++;
+                x = 0;
+                // Handle scrolling when reaching bottom of screen
+                if (y >= 25) {
+                    framebuffer_scroll_up();
+                    y = 24; // Stay on last row
+                }
+            }
             framebuffer_write(y,x,buf[i],(color>>8)&0xf,color&0xf);
             x++;
         }
