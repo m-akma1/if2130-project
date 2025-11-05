@@ -425,6 +425,67 @@ void deallocate_blocks(void *loc, uint32_t blocks) {
     memcpy(buf.buf, &superblock, sizeof(superblock));
     write_blocks(&buf, 1, 1);
 }
+
+void read_node_blocks(struct EXT2Inode *node, void *buffer) {
+    uint32_t node_blocks = (node->i_size + BLOCK_SIZE - 1) / BLOCK_SIZE;
+    uint32_t bytes_copied = 0;
+    uint32_t blocks_read = 0;
+    struct BlockBuffer buf;
+    
+    // Read direct blocks (0-11)
+    for (uint32_t i = 0; i < 12 && blocks_read < node_blocks; i++) {
+        if (node->i_block[i] == 0) continue;
+        
+        read_blocks(&buf, node->i_block[i], 1);
+        uint32_t bytes_to_copy = (node->i_size - bytes_copied) < BLOCK_SIZE ? 
+                                 (node->i_size - bytes_copied) : BLOCK_SIZE;
+        memcpy((uint8_t*)buffer + bytes_copied, buf.buf, bytes_to_copy);
+        bytes_copied += bytes_to_copy;
+        blocks_read++;
+    }
+    
+    // Read single indirect blocks if needed
+    if (blocks_read < node_blocks && node->i_block[12] != 0) {
+        uint32_t indirect_blocks[BLOCK_SIZE / sizeof(uint32_t)];
+        read_blocks(indirect_blocks, node->i_block[12], 1);
+        
+        for (uint32_t j = 0; j < BLOCK_SIZE / sizeof(uint32_t) && blocks_read < node_blocks; j++) {
+            if (indirect_blocks[j] == 0) continue;
+            
+            read_blocks(&buf, indirect_blocks[j], 1);
+            uint32_t bytes_to_copy = (node->i_size - bytes_copied) < BLOCK_SIZE ? 
+                                     (node->i_size - bytes_copied) : BLOCK_SIZE;
+            memcpy((uint8_t*)buffer + bytes_copied, buf.buf, bytes_to_copy);
+            bytes_copied += bytes_to_copy;
+            blocks_read++;
+        }
+    }
+    
+    // Read double indirect blocks if needed
+    if (blocks_read < node_blocks && node->i_block[13] != 0) {
+        uint32_t double_indirect_blocks[BLOCK_SIZE / sizeof(uint32_t)];
+        read_blocks(double_indirect_blocks, node->i_block[13], 1);
+        
+        for (uint32_t i = 0; i < BLOCK_SIZE / sizeof(uint32_t) && blocks_read < node_blocks; i++) {
+            if (double_indirect_blocks[i] == 0) continue;
+            
+            uint32_t indirect_blocks[BLOCK_SIZE / sizeof(uint32_t)];
+            read_blocks(indirect_blocks, double_indirect_blocks[i], 1);
+            
+            for (uint32_t j = 0; j < BLOCK_SIZE / sizeof(uint32_t) && blocks_read < node_blocks; j++) {
+                if (indirect_blocks[j] == 0) continue;
+                
+                read_blocks(&buf, indirect_blocks[j], 1);
+                uint32_t bytes_to_copy = (node->i_size - bytes_copied) < BLOCK_SIZE ? 
+                                         (node->i_size - bytes_copied) : BLOCK_SIZE;
+                memcpy((uint8_t*)buffer + bytes_copied, buf.buf, bytes_to_copy);
+                bytes_copied += bytes_to_copy;
+                blocks_read++;
+            }
+        }
+    }
+}
+// → Reads all blocks of an inode (direct, indirect, double indirect) into buffer
 /* =================== FILESYSTEM INITIALIZATION (Multiple Structures) =================== */
 
 void create_ext2(void){
@@ -533,23 +594,134 @@ void initialize_filesystem_ext2(void) {
 /* =================== HIGH-LEVEL OPERATIONS (EXT2DriverRequest) =================== */
 
 int8_t read_directory(struct EXT2DriverRequest *prequest) {
-    uint32_t bgd_idx = inode_to_bgd(prequest->parent_inode);
-    uint32_t local_idx = inode_to_local(prequest->parent_inode);
-    
-    if (bgd_idx >= GROUPS_COUNT) return 3;
-    
-    struct EXT2Inode node;
+    uint32_t parent_group = inode_to_bgd(prequest->parent_inode);
+    uint32_t parent_local = inode_to_local(prequest->parent_inode);
+    if (parent_group >= GROUPS_COUNT) return 3;
+
+    struct EXT2Inode parent_node;
     struct BlockBuffer buf;
-    uint32_t inode_block = bgd_table.table[bgd_idx].bg_inode_table + (local_idx / INODES_PER_TABLE);
-    uint32_t inode_offset = (local_idx % INODES_PER_TABLE) * INODE_SIZE;
+    uint32_t parent_inode_block = bgd_table.table[parent_group].bg_inode_table + (parent_local / INODES_PER_TABLE);
+    uint32_t parent_inode_offset = (parent_local % INODES_PER_TABLE) * INODE_SIZE;
     
-    read_blocks(&buf, inode_block, 1);
-    memcpy(&node, buf.buf + inode_offset, sizeof(node));
+    read_blocks(&buf, parent_inode_block, 1);
+    memcpy(&parent_node, buf.buf + parent_inode_offset, sizeof(parent_node));
     
-    if (!(node.i_mode & EXT2_S_IFDIR)) return 1;
+    if (!(parent_node.i_mode & EXT2_S_IFDIR)) return 3; // Parent is not a directory
     
-    read_blocks(&buf, node.i_block[0], 1);
-    memcpy(prequest->buf, buf.buf, BLOCK_SIZE);
+    // Search across all directory blocks (direct, indirect, double indirect)
+    uint32_t dir_blocks = (parent_node.i_size + BLOCK_SIZE - 1) / BLOCK_SIZE;
+    int found = 0;
+    struct EXT2DirectoryEntry *found_entry = NULL;
+    uint32_t blocks_searched = 0;
+    
+    // Search direct blocks (0-11)
+    for (uint32_t block_idx = 0; block_idx < 12 && blocks_searched < dir_blocks && !found; block_idx++) {
+        if (parent_node.i_block[block_idx] == 0) continue;
+        
+        uint8_t dir_block[BLOCK_SIZE];
+        read_blocks(dir_block, parent_node.i_block[block_idx], 1);
+        
+        struct EXT2DirectoryEntry *entry = get_directory_entry(dir_block, 0);
+        uint32_t offset = 0;
+        
+        while (offset < BLOCK_SIZE && entry->inode != 0) {
+            char *name = get_entry_name(entry);
+            if (entry->name_len == prequest->name_len &&
+                memcmp(name, prequest->name, entry->name_len) == 0) {
+                found = 1;
+                found_entry = entry;
+                break;
+            }
+            offset += entry->rec_len;
+            entry = get_next_directory_entry(entry);
+        }
+        blocks_searched++;
+    }
+    
+    // Search single indirect blocks if needed
+    if (!found && blocks_searched < dir_blocks && parent_node.i_block[12] != 0) {
+        uint32_t indirect_blocks[BLOCK_SIZE / sizeof(uint32_t)];
+        read_blocks(indirect_blocks, parent_node.i_block[12], 1);
+        
+        for (uint32_t j = 0; j < BLOCK_SIZE / sizeof(uint32_t) && blocks_searched < dir_blocks && !found; j++) {
+            if (indirect_blocks[j] == 0) continue;
+            
+            uint8_t dir_block[BLOCK_SIZE];
+            read_blocks(dir_block, indirect_blocks[j], 1);
+            
+            struct EXT2DirectoryEntry *entry = get_directory_entry(dir_block, 0);
+            uint32_t offset = 0;
+            
+            while (offset < BLOCK_SIZE && entry->inode != 0) {
+                char *name = get_entry_name(entry);
+                if (entry->name_len == prequest->name_len &&
+                    memcmp(name, prequest->name, entry->name_len) == 0) {
+                    found = 1;
+                    found_entry = entry;
+                    break;
+                }
+                offset += entry->rec_len;
+                entry = get_next_directory_entry(entry);
+            }
+            blocks_searched++;
+        }
+    }
+    
+    // Search double indirect blocks if needed
+    if (!found && blocks_searched < dir_blocks && parent_node.i_block[13] != 0) {
+        uint32_t double_indirect_blocks[BLOCK_SIZE / sizeof(uint32_t)];
+        read_blocks(double_indirect_blocks, parent_node.i_block[13], 1);
+        
+        for (uint32_t i = 0; i < BLOCK_SIZE / sizeof(uint32_t) && blocks_searched < dir_blocks && !found; i++) {
+            if (double_indirect_blocks[i] == 0) continue;
+            
+            uint32_t indirect_blocks[BLOCK_SIZE / sizeof(uint32_t)];
+            read_blocks(indirect_blocks, double_indirect_blocks[i], 1);
+            
+            for (uint32_t j = 0; j < BLOCK_SIZE / sizeof(uint32_t) && blocks_searched < dir_blocks && !found; j++) {
+                if (indirect_blocks[j] == 0) continue;
+                
+                uint8_t dir_block[BLOCK_SIZE];
+                read_blocks(dir_block, indirect_blocks[j], 1);
+                
+                struct EXT2DirectoryEntry *entry = get_directory_entry(dir_block, 0);
+                uint32_t offset = 0;
+                
+                while (offset < BLOCK_SIZE && entry->inode != 0) {
+                    char *name = get_entry_name(entry);
+                    if (entry->name_len == prequest->name_len &&
+                        memcmp(name, prequest->name, entry->name_len) == 0) {
+                        found = 1;
+                        found_entry = entry;
+                        break;
+                    }
+                    offset += entry->rec_len;
+                    entry = get_next_directory_entry(entry);
+                }
+                blocks_searched++;
+            }
+        }
+    }
+    
+    if (!found) return 1;
+    
+    uint32_t target_inode_num = found_entry->inode;
+    uint32_t target_group = inode_to_bgd(target_inode_num);
+    uint32_t target_local = inode_to_local(target_inode_num);
+    
+    if (target_group >= GROUPS_COUNT) return 1;
+    
+    struct EXT2Inode target_node;
+    uint32_t target_inode_block = bgd_table.table[target_group].bg_inode_table + (target_local / INODES_PER_TABLE);
+    uint32_t target_inode_offset = (target_local % INODES_PER_TABLE) * INODE_SIZE;
+    
+    read_blocks(&buf, target_inode_block, 1);
+    memcpy(&target_node, buf.buf + target_inode_offset, sizeof(target_node));
+    
+    if (!(target_node.i_mode & EXT2_S_IFDIR)) return 2; 
+    
+    // Read all directory blocks into prequest->buf
+    read_node_blocks(&target_node, prequest->buf);
     
     return 0;
 }
@@ -573,31 +745,106 @@ int8_t read(struct EXT2DriverRequest request){
     }
     if (parent_inode->i_block[0] == 0) return -1;
 
-    // 3. Read the first data block of the parent directory
-    uint8_t dir_block[BLOCK_SIZE];
-    read_blocks(dir_block, parent_inode->i_block[0], 1);
-
-    // 4. Search directory entries for the requested name
-    struct EXT2DirectoryEntry *entry = get_directory_entry(dir_block, 0);
-    char *name = get_entry_name(entry);
-    uint32_t offset = 0;
+    // 3. Search across all directory blocks for the requested name (direct, indirect, double indirect)
+    uint32_t dir_blocks = (parent_inode->i_size + BLOCK_SIZE - 1) / BLOCK_SIZE;
     int found = 0;
-    while (offset < BLOCK_SIZE && entry->inode != 0) {
-        if (entry->name_len == request.name_len &&
-            memcmp(name, request.name, entry->name_len) == 0) {
-            found = 1;
-            break;
+    struct EXT2DirectoryEntry *found_entry = NULL;
+    uint32_t blocks_searched = 0;
+    
+    // Search direct blocks (0-11)
+    for (uint32_t block_idx = 0; block_idx < 12 && blocks_searched < dir_blocks && !found; block_idx++) {
+        if (parent_inode->i_block[block_idx] == 0) continue;
+        
+        uint8_t dir_block[BLOCK_SIZE];
+        read_blocks(dir_block, parent_inode->i_block[block_idx], 1);
+
+        struct EXT2DirectoryEntry *entry = get_directory_entry(dir_block, 0);
+        uint32_t offset = 0;
+        
+        while (offset < BLOCK_SIZE && entry->inode != 0) {
+            char *name = get_entry_name(entry);
+            if (entry->name_len == request.name_len &&
+                memcmp(name, request.name, entry->name_len) == 0) {
+                found = 1;
+                found_entry = entry;
+                break;
+            }
+            offset += entry->rec_len;
+            entry = get_next_directory_entry(entry);
         }
-        offset += entry->rec_len;
-        entry = get_next_directory_entry(entry);
-        name = get_entry_name(entry);
+        blocks_searched++;
+    }
+    
+    // Search single indirect blocks if needed
+    if (!found && blocks_searched < dir_blocks && parent_inode->i_block[12] != 0) {
+        uint32_t indirect_blocks[BLOCK_SIZE / sizeof(uint32_t)];
+        read_blocks(indirect_blocks, parent_inode->i_block[12], 1);
+        
+        for (uint32_t j = 0; j < BLOCK_SIZE / sizeof(uint32_t) && blocks_searched < dir_blocks && !found; j++) {
+            if (indirect_blocks[j] == 0) continue;
+            
+            uint8_t dir_block[BLOCK_SIZE];
+            read_blocks(dir_block, indirect_blocks[j], 1);
+
+            struct EXT2DirectoryEntry *entry = get_directory_entry(dir_block, 0);
+            uint32_t offset = 0;
+            
+            while (offset < BLOCK_SIZE && entry->inode != 0) {
+                char *name = get_entry_name(entry);
+                if (entry->name_len == request.name_len &&
+                    memcmp(name, request.name, entry->name_len) == 0) {
+                    found = 1;
+                    found_entry = entry;
+                    break;
+                }
+                offset += entry->rec_len;
+                entry = get_next_directory_entry(entry);
+            }
+            blocks_searched++;
+        }
+    }
+    
+    // Search double indirect blocks if needed
+    if (!found && blocks_searched < dir_blocks && parent_inode->i_block[13] != 0) {
+        uint32_t double_indirect_blocks[BLOCK_SIZE / sizeof(uint32_t)];
+        read_blocks(double_indirect_blocks, parent_inode->i_block[13], 1);
+        
+        for (uint32_t i = 0; i < BLOCK_SIZE / sizeof(uint32_t) && blocks_searched < dir_blocks && !found; i++) {
+            if (double_indirect_blocks[i] == 0) continue;
+            
+            uint32_t indirect_blocks[BLOCK_SIZE / sizeof(uint32_t)];
+            read_blocks(indirect_blocks, double_indirect_blocks[i], 1);
+            
+            for (uint32_t j = 0; j < BLOCK_SIZE / sizeof(uint32_t) && blocks_searched < dir_blocks && !found; j++) {
+                if (indirect_blocks[j] == 0) continue;
+                
+                uint8_t dir_block[BLOCK_SIZE];
+                read_blocks(dir_block, indirect_blocks[j], 1);
+
+                struct EXT2DirectoryEntry *entry = get_directory_entry(dir_block, 0);
+                uint32_t offset = 0;
+                
+                while (offset < BLOCK_SIZE && entry->inode != 0) {
+                    char *name = get_entry_name(entry);
+                    if (entry->name_len == request.name_len &&
+                        memcmp(name, request.name, entry->name_len) == 0) {
+                        found = 1;
+                        found_entry = entry;
+                        break;
+                    }
+                    offset += entry->rec_len;
+                    entry = get_next_directory_entry(entry);
+                }
+                blocks_searched++;
+            }
+        }
     }
     if (!found) {
         return 3; // Not found
     }
 
     // 5. Load the file inode
-    uint32_t file_inode_num = entry->inode;
+    uint32_t file_inode_num = found_entry->inode;
     uint32_t file_group = inode_to_bgd(file_inode_num);
     uint32_t file_local = inode_to_local(file_inode_num);
     if (file_group >= GROUPS_COUNT) {
@@ -613,49 +860,13 @@ int8_t read(struct EXT2DriverRequest request){
     }
 
     // 6. Read file data: direct and indirect blocks
-    uint32_t bytes_read = 0;
     uint32_t file_size = file_inode->i_size;
     if (request.buffer_size < file_size) {
         return 2; // Not enough buffer
     }
-    uint32_t to_read = file_size;
 
-    // Read direct blocks
-    for (int i = 0; i < 12 && bytes_read < to_read; i++) {
-        if (file_inode->i_block[i] == 0) break;
-        read_blocks((uint8_t*)request.buf + bytes_read, file_inode->i_block[i], 1);
-        bytes_read += BLOCK_SIZE;
-    }
-
-    // Read single indirect blocks if needed
-    if (bytes_read < to_read && file_inode->i_block[12] != 0) {
-        uint32_t indirect_blocks[BLOCK_SIZE / sizeof(uint32_t)];
-        read_blocks(indirect_blocks, file_inode->i_block[12], 1);
-        int indirect_count = (to_read - bytes_read + BLOCK_SIZE - 1) / BLOCK_SIZE;
-        for (int j = 0; j < indirect_count && bytes_read < to_read; j++) {
-            if (indirect_blocks[j] == 0) break;
-            read_blocks((uint8_t*)request.buf + bytes_read, indirect_blocks[j], 1);
-            bytes_read += BLOCK_SIZE;
-        }
-    }
-
-    // Read double indirect blocks if needed
-    if (bytes_read < to_read && file_inode->i_block[13] != 0) {
-        uint32_t double_indirect_blocks[BLOCK_SIZE / sizeof(uint32_t)];
-        read_blocks(double_indirect_blocks, file_inode->i_block[13], 1);
-        int double_indirect_count = BLOCK_SIZE / sizeof(uint32_t);
-        for (int i = 0; i < double_indirect_count && bytes_read < to_read; i++) {
-            if (double_indirect_blocks[i] == 0) continue;
-            uint32_t indirect_blocks[BLOCK_SIZE / sizeof(uint32_t)];
-            read_blocks(indirect_blocks, double_indirect_blocks[i], 1);
-            int indirect_count = BLOCK_SIZE / sizeof(uint32_t);
-            for (int j = 0; j < indirect_count && bytes_read < to_read; j++) {
-                if (indirect_blocks[j] == 0) continue;
-                read_blocks((uint8_t*)request.buf + bytes_read, indirect_blocks[j], 1);
-                bytes_read += BLOCK_SIZE;
-            }
-        }
-    }
+    // Read all file blocks into request.buf
+    read_node_blocks(file_inode, request.buf);
     return 0;
 }  
 // → Reads file data using EXT2Inode.i_block[] array
@@ -678,57 +889,141 @@ int8_t write(struct EXT2DriverRequest *request){
         return 2; // Invalid parent folder
     }
     
-    // 2. Read parent directory block
-    uint8_t dir_block[BLOCK_SIZE];
-    read_blocks(dir_block, parent_inode->i_block[0], 1);
+    // 2. Search across all directory blocks for existing entry and find insertion point
+    uint32_t dir_blocks = (parent_inode->i_size + BLOCK_SIZE - 1) / BLOCK_SIZE;
+    struct EXT2DirectoryEntry *insertion_entry = NULL;
+    uint32_t insertion_block_idx = 0;
     
-    // 3. Search for existing entry and find insertion point
-    uint32_t offset = 0;
-    struct EXT2DirectoryEntry *entry = get_directory_entry(dir_block, 0);
-    char *name = get_entry_name(entry);
-    
-    while (offset < BLOCK_SIZE && entry->inode != 0) {
-        // Check if file/folder already exists
-        if (entry->name_len == request->name_len && memcmp(name, request->name, entry->name_len) == 0) {
-            return 1; // File/folder already exists
+    for (uint32_t block_idx = 0; block_idx < dir_blocks && block_idx < 12; block_idx++) {
+        if (parent_inode->i_block[block_idx] == 0) continue;
+        
+        uint8_t dir_block[BLOCK_SIZE];
+        read_blocks(dir_block, parent_inode->i_block[block_idx], 1);
+        
+        struct EXT2DirectoryEntry *entry = get_directory_entry(dir_block, 0);
+        uint32_t offset = 0;
+        
+        while (offset < BLOCK_SIZE && entry->inode != 0) {
+            char *name = get_entry_name(entry);
+            // Check if file/folder already exists
+            if (entry->name_len == request->name_len && memcmp(name, request->name, entry->name_len) == 0) {
+                return 1; // File/folder already exists
+            }
+            
+            offset += entry->rec_len;
+            entry = get_next_directory_entry(entry);
         }
         
-        offset += entry->rec_len;
-        entry = get_next_directory_entry(entry);
-        name = get_entry_name(entry);
+        // Found empty entry for insertion
+        if (entry != NULL && entry->inode == 0) {
+            insertion_entry = entry;
+            insertion_block_idx = block_idx;
+            break;
+        }
     }
     
-    // 4. Check if we have space to add new entry
-    if (entry == NULL) {
-        return -1; // Directory corrupted (no entries at all)
+    // If no insertion point found, use the last block
+    if (insertion_entry == NULL) {
+        insertion_block_idx = 0; // Use first block for simplicity
+        uint8_t dir_block[BLOCK_SIZE];
+        read_blocks(dir_block, parent_inode->i_block[0], 1);
+        
+        struct EXT2DirectoryEntry *entry = get_directory_entry(dir_block, 0);
+        uint32_t offset = 0;
+        
+        while (offset < BLOCK_SIZE && entry->inode != 0) {
+            offset += entry->rec_len;
+            entry = get_next_directory_entry(entry);
+        }
+        insertion_entry = entry;
     }
     
+    // 3. Check if we have space to add new entry, allocate new block if needed
     uint16_t new_entry_len = get_entry_record_len(request->name_len);
-    uint16_t available_space = entry->rec_len;
     
-    if (available_space < new_entry_len) {
-        return -1; // Directory full (no more space)
+    if (insertion_entry == NULL || insertion_entry->rec_len < new_entry_len) {
+        // Need to allocate a new directory block
+        uint32_t current_dir_blocks = (parent_inode->i_size + BLOCK_SIZE - 1) / BLOCK_SIZE;
+        
+        // Expand directory by one block using allocate_node_blocks
+        parent_inode->i_size += BLOCK_SIZE;
+        
+        // Create empty directory block data
+        uint8_t new_dir_block[BLOCK_SIZE] = {0};
+        struct EXT2DirectoryEntry *empty_entry = get_directory_entry(new_dir_block, 0);
+        empty_entry->inode = 0;
+        empty_entry->rec_len = BLOCK_SIZE;
+        
+        // Use allocate_node_blocks to properly handle direct/indirect/double indirect allocation
+        allocate_node_blocks(new_dir_block, parent_inode, inode_to_bgd(request->parent_inode));
+        
+        // Sync the updated parent inode
+        sync_node(parent_inode, request->parent_inode);
+        
+        // Use the new block for insertion (it's the last block allocated)
+        insertion_entry = empty_entry;
+        insertion_block_idx = current_dir_blocks;
     }
     
-    // 5. Create new entry
-    struct EXT2DirectoryEntry *new_entry = entry;
-    new_entry->name_len = request->name_len;
-    memcpy(get_entry_name(new_entry), request->name, request->name_len);
-    new_entry->rec_len=get_entry_record_len(request->name_len);
-    get_next_directory_entry(new_entry)->rec_len=available_space-new_entry->rec_len;
-    // 6. Allocate new inode
+    // 4. Allocate new inode for the entry
     uint32_t new_inode_num = allocate_node();
-    new_entry->inode = new_inode_num;
     
     struct EXT2Inode new_inode = {0};
     
-    // 7. Handle directory vs file creation
-    if (request->buffer_size == 0 && request->is_directory) {
+    // 5. Get the actual block number for writing
+    uint32_t actual_block_num = 0;
+    if (insertion_block_idx < 12) {
+        actual_block_num = parent_inode->i_block[insertion_block_idx];
+    } else if (insertion_block_idx < 12 + BLOCK_SIZE / sizeof(uint32_t)) {
+        uint32_t indirect_blocks[BLOCK_SIZE / sizeof(uint32_t)];
+        read_blocks(indirect_blocks, parent_inode->i_block[12], 1);
+        actual_block_num = indirect_blocks[insertion_block_idx - 12];
+    } else {
+        uint32_t double_indirect_index = (insertion_block_idx - 12 - BLOCK_SIZE / sizeof(uint32_t)) / (BLOCK_SIZE / sizeof(uint32_t));
+        uint32_t indirect_index = (insertion_block_idx - 12 - BLOCK_SIZE / sizeof(uint32_t)) % (BLOCK_SIZE / sizeof(uint32_t));
+        
+        uint32_t double_indirect_blocks[BLOCK_SIZE / sizeof(uint32_t)];
+        read_blocks(double_indirect_blocks, parent_inode->i_block[13], 1);
+        
+        uint32_t indirect_blocks[BLOCK_SIZE / sizeof(uint32_t)];
+        read_blocks(indirect_blocks, double_indirect_blocks[double_indirect_index], 1);
+        actual_block_num = indirect_blocks[indirect_index];
+    }
+    
+    // Re-read and write the directory block where we made changes
+    uint8_t dir_block[BLOCK_SIZE];
+    read_blocks(dir_block, actual_block_num, 1);
+    
+    // Find the insertion point in the actual dir_block
+    struct EXT2DirectoryEntry *entry = get_directory_entry(dir_block, 0);
+    uint32_t offset = 0;
+    
+    while (offset < BLOCK_SIZE && entry->inode != 0) {
+        offset += entry->rec_len;
+        entry = get_next_directory_entry(entry);
+    }
+    
+    // Now entry points to the empty entry in the actual dir_block
+    uint16_t available_space = entry->rec_len;
+    
+    // Create new entry in the actual directory block
+    entry->inode = new_inode_num;
+    entry->name_len = request->name_len;
+    entry->rec_len = get_entry_record_len(request->name_len);
+    memcpy(get_entry_name(entry), request->name, request->name_len);
+    
+    // Update the next entry's rec_len to fill remaining space
+    struct EXT2DirectoryEntry *next_entry = get_next_directory_entry(entry);
+    next_entry->inode = 0;
+    next_entry->rec_len = available_space - entry->rec_len;
+    
+    // 6. Handle directory vs file creation
+    if (request->is_directory) {
         // Create directory
-        new_entry->file_type = EXT2_FT_DIR;
+        entry->file_type = EXT2_FT_DIR;
         
         // Write updated parent directory block first
-        write_blocks(dir_block, parent_inode->i_block[0], 1);
+        write_blocks(dir_block, actual_block_num, 1);
         
         // Initialize directory table (will allocate blocks internally)
         init_directory_table(&new_inode, new_inode_num, request->parent_inode);
@@ -740,10 +1035,10 @@ int8_t write(struct EXT2DriverRequest *request){
         
     } else {
         // Create file
-        new_entry->file_type = EXT2_FT_REG_FILE;
+        entry->file_type = EXT2_FT_REG_FILE;
         
         // Write updated parent directory block first
-        write_blocks(dir_block, parent_inode->i_block[0], 1);
+        write_blocks(dir_block, actual_block_num, 1);
         
         // Setup file inode
         new_inode.i_size = request->buffer_size;

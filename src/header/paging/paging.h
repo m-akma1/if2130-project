@@ -17,9 +17,6 @@
 // Operating system page directory, using page size PAGE_FRAME_SIZE (4 MiB)
 extern struct PageDirectory _paging_kernel_page_directory;
 
-
-
-
 /**
  * Page Directory Entry Flag, only first 8 bit
  * 
@@ -27,8 +24,14 @@ extern struct PageDirectory _paging_kernel_page_directory;
  * ...
  */
 struct PageDirectoryEntryFlag {
-    uint8_t present_bit        : 1;
-    // TODO : Continue. Note: Only 8-bit flags
+    uint8_t present_bit           : 1;
+    uint8_t write_bit             : 1; 
+    uint8_t us_bit                : 1;
+    uint8_t pwt_bit               : 1;
+    uint8_t pcd_bit               : 1;
+    uint8_t accessed_bit          : 1;
+    uint8_t dirty_bit             : 1;
+    uint8_t use_pagesize_4_mb     : 1;
 } __attribute__((packed));
 
 /**
@@ -47,7 +50,11 @@ struct PageDirectoryEntryFlag {
 struct PageDirectoryEntry {
     struct PageDirectoryEntryFlag flag;
     uint16_t global_page    : 1;
-    // TODO : Continue, Use uint16_t + bitfield here, Do not use uint8_t
+    uint16_t ignored        : 3;
+    uint16_t pat            : 1;
+    uint16_t higher_address : 8;
+    uint16_t reserved       : 1;    
+    uint16_t lower_address  : 10;    
 } __attribute__((packed));
 
 /**
@@ -61,7 +68,7 @@ struct PageDirectoryEntry {
  * @param table Fixed-width array of PageDirectoryEntry with size PAGE_ENTRY_COUNT
  */
 struct PageDirectory {
-    // TODO : Implement
+    struct PageDirectoryEntry table[PAGE_ENTRY_COUNT];
 } __attribute__((packed));
 
 /**

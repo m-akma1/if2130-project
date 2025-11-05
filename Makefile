@@ -17,8 +17,11 @@ AFLAGS        = -f elf32 -g -F dwarf
 LFLAGS        = -T $(SOURCE_FOLDER)/linker.ld -melf_i386
 
 
-run: all
-	@qemu-system-i386 -s -S -drive file=storage.bin,format=raw,if=ide,index=0,media=disk -cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso
+run: disk all
+	# By default we don't enable QEMU's gdb server (which binds TCP port 1234).
+	# To enable GDB server set QEMU_GDB_FLAGS, e.g.:
+	#   make run QEMU_GDB_FLAGS="-s -S"
+	@qemu-system-i386 $(QEMU_GDB_FLAGS) -drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk -cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso
 all: build
 build: iso
 clean:
@@ -32,7 +35,7 @@ disk:
 kernel: 
 	@$(ASM) $(AFLAGS) $(SOURCE_FOLDER)/kernel-entrypoint.s -o $(OUTPUT_FOLDER)/kernel-entrypoint.o
 	@$(ASM) $(AFLAGS) $(SOURCE_FOLDER)/intsetup.s -o $(OUTPUT_FOLDER)/intsetup.o
-	@for file in $$(find $(SOURCE_FOLDER) -name "*.c" -not -path "$(SOURCE_FOLDER)/external/*"); do $(CC) $(CFLAGS) $$file -o $(OUTPUT_FOLDER)/$$(basename $$file .c).o; done
+	@for file in $$(find $(SOURCE_FOLDER) -name "*.c" -not -path "$(SOURCE_FOLDER)/external/*" -not -path "$(SOURCE_FOLDER)/usermode/*"); do $(CC) $(CFLAGS) $$file -o $(OUTPUT_FOLDER)/$$(basename $$file .c).o; done
 	@$(LIN) $(LFLAGS) bin/*.o -o $(OUTPUT_FOLDER)/kernel
 	@echo Linking object files and generate elf32...
 	@rm -f *.o
@@ -45,8 +48,33 @@ iso: kernel
 	@cd $(OUTPUT_FOLDER) && genisoimage -R -b boot/grub/grub1 -no-emul-boot -boot-load-size 4 -A os -input-charset utf8 -quiet -boot-info-table -o OS2025.iso iso
 	@rm -r $(OUTPUT_FOLDER)/iso/
 inserter:
-	@$(CC) -Wno-builtin-declaration-mismatch -g -I$(SOURCE_FOLDER) \
+	# Build the inserter as a host tool for the host architecture (x86_64),
+	# and add the multiarch include dir so glibc "bits/..." headers are found.
+	@$(CC) -m64 -Wno-builtin-declaration-mismatch -g \
+		-I$(SOURCE_FOLDER) -I/usr/include/x86_64-linux-gnu \
 		$(SOURCE_FOLDER)/stdlib/string.c \
 		$(SOURCE_FOLDER)/ext2.c \
 		$(SOURCE_FOLDER)/external/external-inserter.c \
 		-o $(OUTPUT_FOLDER)/inserter
+
+
+user-shell:
+	@$(ASM) $(AFLAGS) $(SOURCE_FOLDER)/usermode/crt0.s -o crt0.o
+	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/usermode/user-shell.c -o user-shell.o
+	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/stdlib/string.c -o string.o
+	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/usermode/stdio.c -o stdio.o
+	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/usermode/syscall.c -o syscall.o
+
+
+	@$(LIN) -T $(SOURCE_FOLDER)/usermode/user-linker.ld -melf_i386 --oformat=binary \
+		crt0.o user-shell.o string.o stdio.o syscall.o -o $(OUTPUT_FOLDER)/shell
+	@echo Linking object shell object files and generate flat binary...
+	@$(LIN) -T $(SOURCE_FOLDER)/usermode/user-linker.ld -melf_i386 --oformat=elf32-i386 \
+		crt0.o user-shell.o string.o stdio.o syscall.o -o $(OUTPUT_FOLDER)/shell_elf
+	@echo Linking object shell object files and generate ELF32 for debugging...
+	@size --target=binary $(OUTPUT_FOLDER)/shell
+	@rm -f *.o
+
+insert-shell: disk inserter user-shell
+	@echo "Inserting shell into root directory (inode 1)..."
+	@cd $(OUTPUT_FOLDER); ./inserter shell 1 $(DISK_NAME).bin

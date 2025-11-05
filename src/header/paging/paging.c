@@ -1,7 +1,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
-#include "header/memory/paging.h"
+#include "paging.h"
 
 __attribute__((aligned(0x1000))) struct PageDirectory _paging_kernel_page_directory = {
     .table = {
@@ -22,9 +22,10 @@ __attribute__((aligned(0x1000))) struct PageDirectory _paging_kernel_page_direct
 
 static struct PageManagerState page_manager_state = {
     .page_frame_map = {
-        [0]                            = true,
-        [1 ... PAGE_FRAME_MAX_COUNT-1] = false
+        [0 ... PAGE_FRAME_MAX_COUNT - 1] = false
     },
+    .free_page_frame_count = PAGE_FRAME_MAX_COUNT,
+
     // TODO: Initialize page manager state properly
 };
 
@@ -50,7 +51,7 @@ void flush_single_tlb(void *virtual_addr) {
 // TODO: Implement
 bool paging_allocate_check(uint32_t amount) {
     // TODO: Check whether requested amount is available
-    return true;
+    return page_manager_state.free_page_frame_count > amount;
 }
 
 
@@ -64,8 +65,33 @@ bool paging_allocate_user_page_frame(struct PageDirectory *page_dir, void *virtu
      *     > write bit      true
      *     > user bit       true
      *     > pagesize 4 mb  true
-     */ 
-    return true;
+     */
+
+    for(uint32_t i = 0; i < PAGE_FRAME_MAX_COUNT; i++){
+        if(!page_manager_state.page_frame_map[i]){
+            page_manager_state.page_frame_map[i] = true;
+            page_manager_state.free_page_frame_count--;
+
+            struct PageDirectoryEntryFlag PDEUser = {
+            .present_bit = true,
+            .write_bit = true,
+            .us_bit = true,
+            .use_pagesize_4_mb = true,
+            };
+    
+            update_page_directory_entry(
+                page_dir,
+                (void*)(i*PAGE_FRAME_SIZE),
+                virtual_addr,
+                PDEUser
+            );
+            return true;
+        }
+    }
+
+    return false;
+
+
 }
 
 bool paging_free_user_page_frame(struct PageDirectory *page_dir, void *virtual_addr) {
@@ -74,6 +100,21 @@ bool paging_free_user_page_frame(struct PageDirectory *page_dir, void *virtual_a
      * - Use the page_dir.table values to check mapped physical frame
      * - Remove the entry by setting it into 0
      */
+
+    uint32_t page_index = ((uint32_t)virtual_addr >> 22) & 0x3FF;
+    struct PageDirectoryEntry *entry = &page_dir->table[page_index];
+
+    if(!entry->flag.present_bit){
+        return false;
+    }
+
+    uint32_t frame_index = entry->lower_address;
+    page_manager_state.page_frame_map[frame_index] = false;
+    page_manager_state.free_page_frame_count++;
+    *((uint32_t*)entry) = 0;
+
+    flush_single_tlb(virtual_addr);
+
     return true;
 }
 

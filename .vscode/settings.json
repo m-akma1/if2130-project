@@ -7,6 +7,13 @@
         "portio.h": "c",
         "interrupt.h": "c",
         "stdint.h": "c",
-        "keyboard.h": "c"
+        "keyboard.h": "c",
+        "__file.h": "c",
+        "ext2.h": "c",
+        "kernel-entrypoint.h": "c",
+        "paging.h": "c",
+        "stdio.h": "c",
+        "syscall.h": "c",
+        "cstdio": "c"
     },
 }
