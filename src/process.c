@@ -65,9 +65,13 @@ int32_t process_create_user_process(struct EXT2DriverRequest request) {
     process_manager_state.active[p_index]=true;
     process_manager_state.active_process_count++;
 
-    struct PageDirectory *newpg=paging_create_new_page_directory();
     struct PageDirectory *oldpg=paging_get_current_page_directory_addr();
-    new_pcb->context.page_directory_virtual_addr=newpg;
+    new_pcb->context.page_directory_virtual_addr=paging_create_new_page_directory();
+    paging_allocate_user_page_frame(new_pcb->context.page_directory_virtual_addr,(uint8_t*) 0);
+    new_pcb->memory.virtual_addr_used[0]=(uint8_t*) 0;
+    paging_allocate_user_page_frame(new_pcb->context.page_directory_virtual_addr,(uint8_t*) 0xBFC00000);
+    new_pcb->memory.virtual_addr_used[1]=(uint8_t*) 0xBFC00000;
+    new_pcb->memory.page_frame_used_count=2;
     paging_use_page_directory(new_pcb->context.page_directory_virtual_addr);
     // read the file to memory
     uint32_t res_code = read(request);
@@ -76,9 +80,6 @@ int32_t process_create_user_process(struct EXT2DriverRequest request) {
         goto exit_cleanup;
     }
     paging_use_page_directory(oldpg);
-
-
-
 exit_cleanup:
     return retcode;
 }
