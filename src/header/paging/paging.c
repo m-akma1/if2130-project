@@ -141,6 +141,17 @@ struct PageDirectory* paging_create_new_page_directory(void) {
      * - Set page_directory.table[0x300] with kernel page directory entry
      * - Return the page directory address
      */ 
+    for (int i = 0; i < PAGING_DIRECTORY_TABLE_MAX_COUNT; i++)
+    {
+        if (!page_directory_manager.page_directory_used[i]){
+            page_directory_manager.page_directory_used[i]=true;
+            page_directory_list[i]= _paging_kernel_page_directory;
+            paging_allocate_user_page_frame(&page_directory_list[i],(uint8_t*) 0);
+            return &page_directory_list[i];
+        }
+        
+    }
+    
     return NULL;
 }
 
@@ -151,6 +162,18 @@ bool paging_free_page_directory(struct PageDirectory *page_dir) {
      * - If matches, mark the page directory as unusued and clear all page directory entry
      * - Return true
      */
+
+    for (int i = 0; i < PAGING_DIRECTORY_TABLE_MAX_COUNT; i++)
+    {
+        if (&page_directory_list[i]==page_dir){
+            page_directory_manager.page_directory_used[i]=false;
+            if(paging_free_user_page_frame(page_dir,(uint8_t*) 0)){
+                return true;
+            }
+            return false;
+        }
+        
+    }    
     return false;
 }
 
