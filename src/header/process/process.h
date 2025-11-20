@@ -89,6 +89,13 @@ struct ProcessControlBlock {
     } memory;
 };
 
+struct processManagerState{
+    int active_process_count;
+    bool active[PROCESS_COUNT_MAX];
+};
+extern struct processManagerState process_manager_state;
+extern struct ProcessControlBlock _process_list[PROCESS_COUNT_MAX];
+
 /**
  * Get currently running process PCB pointer
  * 
