@@ -146,7 +146,6 @@ struct PageDirectory* paging_create_new_page_directory(void) {
         if (!page_directory_manager.page_directory_used[i]){
             page_directory_manager.page_directory_used[i]=true;
             page_directory_list[i]= _paging_kernel_page_directory;
-            paging_allocate_user_page_frame(&page_directory_list[i],(uint8_t*) 0);
             return &page_directory_list[i];
         }
         
