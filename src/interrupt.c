@@ -4,6 +4,7 @@
 #include "header/filesystem/ext2.h"
 #include "header/stdlib/string.h"
 #include "header/text/framebuffer.h"
+#include "header/process/scheduler.h"
 
 void io_wait(void) {
     out(0x80, 0);
@@ -79,6 +80,9 @@ void main_interrupt_handler(struct InterruptFrame frame){
         break;
     case 0x30:
         syscall(frame);
+        break;
+    case PIC1_OFFSET + IRQ_TIMER:
+        timeInterrupt(frame);
         break;
     case 0x80:
         break;

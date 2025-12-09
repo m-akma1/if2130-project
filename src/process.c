@@ -1,4 +1,5 @@
 #include "header/process/process.h"
+#include "header/process/scheduler.h"
 #include "header/paging/paging.h"
 #include "header/stdlib/string.h"
 #include "header/cpu/gdt.h"
@@ -80,6 +81,28 @@ int32_t process_create_user_process(struct EXT2DriverRequest request) {
         goto exit_cleanup;
     }
     paging_use_page_directory(oldpg);
+    new_pcb->metadata.state = READY;
+    
+    new_pcb->context.cpu.index.edi = 0;
+    new_pcb->context.cpu.index.esi = 0;
+    new_pcb->context.cpu.stack.ebp = 0;
+    new_pcb->context.cpu.stack.esp = 0xBFFFFFFC;
+    new_pcb->context.cpu.general.ebx = 0;
+    new_pcb->context.cpu.general.edx = 0;
+    new_pcb->context.cpu.general.ecx = 0;
+    new_pcb->context.cpu.general.eax = 0;
+    
+    new_pcb->context.cpu.segment.gs = 0x20 | 0x3; 
+    new_pcb->context.cpu.segment.fs = 0x20 | 0x3;
+    new_pcb->context.cpu.segment.es = 0x20 | 0x3;
+    new_pcb->context.cpu.segment.ds = 0x20 | 0x3;
+    
+    new_pcb->context.eip = (uint32_t) request.buf; 
+    new_pcb->context.cs = 0x18 | 0x3; 
+    new_pcb->context.eflags = CPU_EFLAGS_BASE_FLAG | CPU_EFLAGS_FLAG_INTERRUPT_ENABLE;
+    new_pcb->context.ss = 0x20 | 0x3; 
+    
+    addtoqueue(new_pcb);
 exit_cleanup:
     return retcode;
 }

@@ -4,7 +4,6 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
-
 #include "header/cpu/interrupt.h"
 #include "header/paging/paging.h"
 #include "header/filesystem/ext2.h"
