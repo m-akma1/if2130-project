@@ -100,6 +100,7 @@ int32_t process_create_user_process(struct EXT2DriverRequest request) {
     new_pcb->context.eip = (uint32_t) request.buf; 
     new_pcb->context.cs = 0x18 | 0x3; 
     new_pcb->context.eflags = CPU_EFLAGS_BASE_FLAG | CPU_EFLAGS_FLAG_INTERRUPT_ENABLE;
+    new_pcb->context.esp = 0xBFFFFFFC;
     new_pcb->context.ss = 0x20 | 0x3; 
     
     addtoqueue(new_pcb);

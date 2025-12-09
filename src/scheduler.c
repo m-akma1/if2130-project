@@ -36,6 +36,7 @@ void timeInterrupt(struct InterruptFrame frame){
         .eip=frame.int_stack.eip,
         .cs=frame.int_stack.cs,
         .eflags=frame.int_stack.eflags,
+        .esp=frame.cpu.stack.esp,  // User ESP (set by intsetup.s for interprivilege)
         .ss=0x20 | 0x3,
         .page_directory_virtual_addr=paging_get_current_page_directory_addr()
 
