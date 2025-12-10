@@ -1,6 +1,6 @@
 #include "../header/stdlib/stdlib.h"
 
-int atoi(char *str) {
+int atoi(const char *str) {
     int result = 0;
     int sign = 1;
     int i = 0;
@@ -18,7 +18,7 @@ int atoi(char *str) {
     return result * sign;
 }
 
-double atof(char *str) {
+double atof(const char *str) {
     double result = 0.0;
     double fraction = 0.0;
     int sign = 1;
@@ -54,7 +54,7 @@ double atof(char *str) {
     return (result + fraction) * sign;
 }
 
-long int atol(char *str) {
+long int atol(const char *str) {
     long int result = 0;
     int sign = 1;
     int i = 0;
@@ -72,7 +72,7 @@ long int atol(char *str) {
     return result * sign;
 }
 
-long long int atoll(char *str) {
+long long int atoll(const char *str) {
     long long int result = 0;
     int sign = 1;
     int i = 0;
