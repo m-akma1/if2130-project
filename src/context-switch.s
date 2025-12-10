@@ -10,4 +10,4 @@ process_context_switch:
     pop es
     pop ds
 
-    iret
+    iret ;iret will pop eip,cs,eflags,esp, and ss (sesuai urutan di struct context)

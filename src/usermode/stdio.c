@@ -1,12 +1,18 @@
 #include <stdint.h>
 #include "../header/stdlib/string.h"
 #include "syscall.h"
+#include "stdio.h"
 char get(){
     char buf=0;
     syscall(7, 0, 0, 0);
+    struct FBAttribute yes={
+                .color=0x7b,
+                .len=1,
+                .Atcursor=1
+            };
     while (!buf) {
-        syscall(4, (uint32_t) &buf, 0, 0);
-        syscall(6, (uint32_t) &buf, 1, 0x7b);
+        syscall(4, (uint32_t) &buf, 0, 0);      
+        syscall(6, (uint32_t) &buf,(uint32_t) &yes, 0);
     }
     return buf;
 }
@@ -29,7 +35,12 @@ void gets(char *buf){
     buf[i]=0;
 }
 void puts(char *buf){
-    syscall(6, (uint32_t) buf, strlen(buf), 0x7b);
+    struct FBAttribute yes={
+        .color=0x7b,
+        .len=strlen(buf),
+        .Atcursor=1
+    };
+    syscall(6, (uint32_t) buf,(uint32_t) &yes, 0);
 }
 int fread(uint32_t request){
     int retcode;

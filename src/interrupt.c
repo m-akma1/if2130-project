@@ -5,6 +5,7 @@
 #include "header/stdlib/string.h"
 #include "header/text/framebuffer.h"
 #include "header/process/scheduler.h"
+#include "header/cmos/cmos.h"
 
 void io_wait(void) {
     out(0x80, 0);
@@ -61,12 +62,24 @@ void syscall(struct InterruptFrame frame) {
         case 6:
             puts(
                 (char*) frame.cpu.general.ebx, 
-                frame.cpu.general.ecx, 
-                frame.cpu.general.edx
-            ); // Assuming puts() exist in kernel
+                (struct FBAttribute*) frame.cpu.general.ecx, 
+                (uint16_t) frame.cpu.general.edx
+            ); 
             break;
         case 7: 
             keyboard_state_activate();
+            break;
+        case 8:
+            ps();    
+            break;
+        case 9:
+            exec(frame.cpu.general.ebx,(char *)frame.cpu.general.ecx);
+            break;
+        case 10:
+            kill(frame.cpu.general.ebx);
+            break;
+        case 14:
+            read_rtc((struct Time*) frame.cpu.general.ebx);
             break;
     }
 }
