@@ -190,26 +190,23 @@ int string_to_int(char *str) {
 int main(void) {
     char buf[999];
     puts("hai\n");
-    int currentnode=1;
+    int currentnode = 1;
     while(1){    
         gets(buf);
-        if(!memcmp(buf,"cat",3)){
+        if(strncmp(buf, "cat", 3) == 0){
             cat(buf+4,currentnode);
-        }else if(!memcmp(buf,"ls",2)){
+        }else if(strncmp(buf, "ls", 2) == 0){
             ls(currentnode);
-        }else if(!memcmp(buf,"cd",2)){
+        }else if(strncmp(buf, "cd", 2) == 0){
             cd(buf+3,&currentnode);
-        } else if(!memcmp(buf,"mkdir",5)){
+        } else if(strncmp(buf, "mkdir", 5) == 0){
             mkdir(buf+6,currentnode);
-        }else if(!memcmp(buf,"find",4)){
+        }else if(strncmp(buf, "find", 4) == 0){
             find(buf+5,currentnode,"/");
-        } else if(!memcmp(buf,"ps",2)){
+        } else if(strncmp(buf, "ps", 2) == 0){
             syscall(8,0,0,0);
-        } else if(!memcmp(buf,"kill",4)){
-            syscall(10,(uint32_t) string_to_int(buf+5),0,0);
-        }
-        else{
-            syscall(9,(uint32_t)currentnode,(uint32_t)buf,0);
+        } else if(strncmp(buf, "kill", 4) == 0){
+            syscall(10,(uint32_t) string_to_int(buf+5), 0, 0);
         }
     }
     return 0;
