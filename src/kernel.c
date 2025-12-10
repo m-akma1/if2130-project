@@ -7,10 +7,28 @@
 #include "header/text/framebuffer.h"
 #include "header/paging/paging.h"
 #include "header/filesystem/ext2.h"
-#include "kernel-entrypoint.h"
-#include "header/cpu/interrupt.h"
 #include "header/process/process.h"
 #include "header/process/scheduler.h"
+
+/** Maximum bytes copied from EXT2 when loading the initial shell task. */
+#define SHELL_BINARY_MAX_SIZE (1 * 1024 * 1024)
+
+/** Parent inode that stores boot-time user programs (root directory). */
+#define SHELL_PARENT_ROOT_INODE 1
+
+/** Null-terminated program name looked up on disk during boot. */
+#define SHELL_PROGRAM_NAME "shell"
+
+/**
+ * @brief Bring the kernel from loader context into the first user task.
+ *
+ * The boot orchestration performs the following high-level phases:
+ * 1. Install descriptor tables (GDT/IDT) and reconfigure the PIC.
+ * 2. Reset basic devices (framebuffer, keyboard) and mount the EXT2 volume.
+ * 3. Prepare the Task-State Segment so ring transitions can reuse a safe stack.
+ * 4. Create the initial user process (the shell) and hand execution to the
+ *    scheduler, which context-switches into ring 3.
+ */
 void kernel_setup(void) {
     load_gdt(&_gdt_gdtr);
     pic_remap();
@@ -24,11 +42,11 @@ void kernel_setup(void) {
 
     // Write shell into memory
     struct EXT2DriverRequest request = {
-        .buf                   = (uint8_t*) 0,
-        .name                  = "shell",
-        .parent_inode          = 1,
-        .buffer_size           = 0x100000,
-        .name_len              = 5,
+        .buf          = (uint8_t*) 0,
+        .name         = SHELL_PROGRAM_NAME,
+        .parent_inode = SHELL_PARENT_ROOT_INODE,
+        .buffer_size  = SHELL_BINARY_MAX_SIZE,
+        .name_len     = sizeof(SHELL_PROGRAM_NAME) - 1,
     };
 
     set_tss_kernel_current_stack();
