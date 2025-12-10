@@ -74,7 +74,7 @@ void ls(int currentnode){
         .is_directory = true,
     };
     int retcode;
-    syscall(1, (uint32_t) &request, (uint32_t) &retcode, 0);
+    syscall(SYSCALL_FS_READ_DIR, (uint32_t) &request, (uint32_t) &retcode, 0);
 
     if (retcode != 0) {
         puts("Error reading directory\n");
@@ -102,7 +102,7 @@ void ls(int currentnode){
                 .len      = entry->name_len,
                 .Atcursor = 1
             };
-            syscall(6, (uint32_t) name, (uint32_t) &attr, 0);
+            syscall(SYSCALL_FRAMEBUFFER_PUTS, (uint32_t) name, (uint32_t) &attr, 0);
             puts(" ");
         }
 
@@ -127,7 +127,7 @@ void cd(char dirname[], int *currentnode){
         .is_directory = true,
     };
     int retcode;
-    syscall(1, (uint32_t) &request, (uint32_t) &retcode, 0);
+    syscall(SYSCALL_FS_READ_DIR, (uint32_t) &request, (uint32_t) &retcode, 0);
 
     if (retcode != 0) {
         puts("Directory not found\n");
@@ -154,7 +154,7 @@ void mkdir(char dirname[], int currentnode){
         .is_directory = true,
     };
     int retcode;
-    syscall(2, (uint32_t) &request, (uint32_t) &retcode, 0);
+    syscall(SYSCALL_FS_WRITE, (uint32_t) &request, (uint32_t) &retcode, 0);
     if (retcode != 0) {
         puts("Error creating directory\n");
     }
@@ -177,7 +177,7 @@ void find(char *filename,int currentnode,char *path){
         .is_directory = true,
     };
     int retcode;
-    syscall(1, (uint32_t) &request, (uint32_t) &retcode, 0);
+    syscall(SYSCALL_FS_READ_DIR, (uint32_t) &request, (uint32_t) &retcode, 0);
 
     if (retcode != 0) {
         puts("Error reading directory\n");
@@ -219,37 +219,13 @@ void find(char *filename,int currentnode,char *path){
                     .len      = entry->name_len,
                     .Atcursor = 1
                 };
-                syscall(6, (uint32_t) name, (uint32_t) &attr, 0);
+                syscall(SYSCALL_FRAMEBUFFER_PUTS, (uint32_t) name, (uint32_t) &attr, 0);
                 puts("\n");
             }
         }
 
         offset += entry->rec_len;
     }
-}
-
-// Helper
-/**
- * @brief Convert a string to an integer.
- * @param str Null-terminated string representing an integer.
- * @return The integer value.
- */
-int strtoi(char *str) {
-    int result = 0;
-    int sign = 1;
-    int i = 0;
-
-    if (str[0] == '-') {
-        sign = -1;
-        i = 1;
-    }
-
-    while (str[i] >= '0' && str[i] <= '9') {
-        result = result * 10 + (str[i] - '0');
-        i++;
-    }
-
-    return result * sign;
 }
 
 /**
@@ -273,9 +249,9 @@ int main(void) {
         } else if (strncmp(buf, "find", 4) == 0){
             find(buf + 5, currentnode, "/");
         } else if (strncmp(buf, "ps", 2) == 0){
-            syscall(8, 0, 0, 0);
+            syscall(SYSCALL_PROCESS_LIST, 0, 0, 0);
         } else if (strncmp(buf, "kill", 4) == 0){
-            syscall(10, (uint32_t) strtoi(buf + 5), 0, 0);
+            syscall(SYSCALL_PROCESS_KILL, (uint32_t) atoi(buf + 5), 0, 0);
         }
     }
     return 0;
