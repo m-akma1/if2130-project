@@ -43,42 +43,42 @@ void pic_remap(void) {
 void activate_keyboard_interrupt(void) {
     out(PIC1_DATA, in(PIC1_DATA) & ~(1 << IRQ_KEYBOARD));
 }
-void syscall(struct InterruptFrame frame) {
+static void syscall(struct InterruptFrame frame) {
     switch (frame.cpu.general.eax) {
-        case 0:
+        case SYSCALL_FS_READ:
             *((uint32_t*) frame.cpu.general.ecx) = read(
                 *(struct EXT2DriverRequest*) frame.cpu.general.ebx
             );
             break;
-        case 1:
+        case SYSCALL_FS_READ_DIR:
             *((uint32_t*) frame.cpu.general.ecx) = read_directory((struct EXT2DriverRequest*) frame.cpu.general.ebx);
             break;
-        case 2:
+        case SYSCALL_FS_WRITE:
             *((uint32_t*) frame.cpu.general.ecx) = write((struct EXT2DriverRequest*) frame.cpu.general.ebx);
             break;
-        case 4:
+        case SYSCALL_KEYBOARD_BUFFER:
             get_keyboard_buffer((char*) frame.cpu.general.ebx);
             break;
-        case 6:
+        case SYSCALL_FRAMEBUFFER_PUTS:
             puts(
                 (char*) frame.cpu.general.ebx, 
                 (struct FBAttribute*) frame.cpu.general.ecx, 
                 (uint16_t) frame.cpu.general.edx
             ); 
             break;
-        case 7: 
+        case SYSCALL_KEYBOARD_ACTIVATE: 
             keyboard_state_activate();
             break;
-        case 8:
+        case SYSCALL_PROCESS_LIST:
             ps();    
             break;
-        case 9:
+        case SYSCALL_PROCESS_EXEC:
             exec(frame.cpu.general.ebx,(char *)frame.cpu.general.ecx);
             break;
-        case 10:
+        case SYSCALL_PROCESS_KILL:
             kill(frame.cpu.general.ebx);
             break;
-        case 14:
+        case SYSCALL_RTC_READ:
             read_rtc((struct Time*) frame.cpu.general.ebx);
             break;
     }

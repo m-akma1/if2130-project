@@ -1,26 +1,17 @@
 #include "header/process/scheduler.h"
 #include "header/stdlib/string.h"
-struct ProcessControlBlock* queue[PROCESS_COUNT_MAX];
-int head;
-int tail;
+/* Simple circular buffer storing READY PCBs for round-robin scheduling. */
+static struct ProcessControlBlock* queue[PROCESS_COUNT_MAX];
+static int head;
+static int tail;
 //it use round robbin queue
 //maybe add priority later
 
-/**
- * Read all general purpose register values and set control register.
- * Resume the execution flow back to ctx.eip and ctx.eflags
- * 
- * @note          Implemented in assembly
- * @param context Target context to switch into
- */
 __attribute__((noreturn)) extern void process_context_switch(struct Context ctx);
 
 
 
 /* --- Scheduler --- */
-/**
- * Initialize scheduler before executing init process 
- */
 void scheduler_init(void){
     activate_timer_interrupt();
     head=0;
@@ -47,11 +38,6 @@ void timeInterrupt(struct InterruptFrame frame){
     scheduler_switch_to_next_process();
 }
 
-/**
- * Save context to current running process
- * 
- * @param ctx Context to save to current running process control block
- */
 void scheduler_save_context_to_current_running_pcb(struct Context ctx){
     struct ProcessControlBlock *pcb = queue[head];
     memcpy(&(pcb->context), &ctx, sizeof(struct Context));
@@ -65,9 +51,6 @@ void addtoqueue(struct ProcessControlBlock *pcb){
     queue[tail] = pcb;
     tail = next_tail;
 }
-/**
- * Trigger the scheduler algorithm and context switch to new process
- */
 __attribute__((noreturn)) void scheduler_switch_to_next_process(void){
     queue[head]->metadata.state=READY;
     int temp=(head+1)%PROCESS_COUNT_MAX;

@@ -4,13 +4,19 @@
 #include "header/stdlib/string.h"
 #include "header/cpu/gdt.h"
 #include "header/text/framebuffer.h"
-uint32_t newest_pid=0;
+
+/** Monotonically increasing PID assigned to new PCBs. */
+static uint32_t newest_pid = 0;
 struct processManagerState process_manager_state={
     .active={0},
     .active_process_count=0
 };
 struct ProcessControlBlock _process_list[PROCESS_COUNT_MAX];
-int ceil_div(int target,int divisor){
+
+/**
+ * @brief Round up division to determine the number of frames required.
+ */
+static int ceil_div(int target, int divisor){
     if(target%divisor==0){
         return target/divisor;
     } else{
@@ -70,10 +76,10 @@ int32_t process_create_user_process(struct EXT2DriverRequest request) {
 
     struct PageDirectory *oldpg=paging_get_current_page_directory_addr();
     new_pcb->context.page_directory_virtual_addr=paging_create_new_page_directory();
-    paging_allocate_user_page_frame(new_pcb->context.page_directory_virtual_addr,(uint8_t*) 0);
-    new_pcb->memory.virtual_addr_used[0]=(uint8_t*) 0;
-    paging_allocate_user_page_frame(new_pcb->context.page_directory_virtual_addr,(uint8_t*) 0xBFC00000);
-    new_pcb->memory.virtual_addr_used[1]=(uint8_t*) 0xBFC00000;
+    paging_allocate_user_page_frame(new_pcb->context.page_directory_virtual_addr, USER_CODE_VIRTUAL_BASE);
+    new_pcb->memory.virtual_addr_used[0]=USER_CODE_VIRTUAL_BASE;
+    paging_allocate_user_page_frame(new_pcb->context.page_directory_virtual_addr, USER_STACK_VIRTUAL_BASE);
+    new_pcb->memory.virtual_addr_used[1]=USER_STACK_VIRTUAL_BASE;
     new_pcb->memory.page_frame_used_count=2;
     paging_use_page_directory(new_pcb->context.page_directory_virtual_addr);
     // read the file to memory
@@ -90,7 +96,7 @@ int32_t process_create_user_process(struct EXT2DriverRequest request) {
     new_pcb->context.cpu.index.edi = 0;
     new_pcb->context.cpu.index.esi = 0;
     new_pcb->context.cpu.stack.ebp = 0;
-    new_pcb->context.cpu.stack.esp = 0xBFFFFFFC;
+    new_pcb->context.cpu.stack.esp = USER_INITIAL_STACK_POINTER;
     new_pcb->context.cpu.general.ebx = 0;
     new_pcb->context.cpu.general.edx = 0;
     new_pcb->context.cpu.general.ecx = 0;
@@ -104,7 +110,7 @@ int32_t process_create_user_process(struct EXT2DriverRequest request) {
     new_pcb->context.eip = (uint32_t) request.buf; 
     new_pcb->context.cs = 0x18 | 0x3; 
     new_pcb->context.eflags = CPU_EFLAGS_BASE_FLAG | CPU_EFLAGS_FLAG_INTERRUPT_ENABLE;
-    new_pcb->context.esp = 0xBFFFFFFC;
+    new_pcb->context.esp = USER_INITIAL_STACK_POINTER;
     new_pcb->context.ss = 0x20 | 0x3; 
     
     addtoqueue(new_pcb);
@@ -112,12 +118,6 @@ exit_cleanup:
     return retcode;
 }
 
-/**
- * Destroy process then release page directory and process control block
- * 
- * @param pid Process ID to delete
- * @return    True if process destruction success
- */
 bool process_destroy(uint32_t pid){
     for (int i = 0; i < PROCESS_COUNT_MAX; i++)
     {
@@ -150,7 +150,8 @@ int32_t exec(uint32_t parent_inode,char name[]){
 bool kill(uint32_t pid){
     return process_destroy(pid);
 }
-void ps(){
+
+void ps(void){
 struct FBAttribute yes={
         .color=0x7b,
         .len=28,

@@ -59,6 +59,22 @@
 #define IRQ_PRIMARY_ATA  14
 #define IRQ_SECOND_ATA   15
 
+/**
+ * @brief Syscall numbers recognized by the int 0x30 dispatcher.
+ */
+enum SyscallNumber {
+    SYSCALL_FS_READ            = 0,
+    SYSCALL_FS_READ_DIR        = 1,
+    SYSCALL_FS_WRITE           = 2,
+    SYSCALL_KEYBOARD_BUFFER    = 4,
+    SYSCALL_FRAMEBUFFER_PUTS   = 6,
+    SYSCALL_KEYBOARD_ACTIVATE  = 7,
+    SYSCALL_PROCESS_LIST       = 8,
+    SYSCALL_PROCESS_EXEC       = 9,
+    SYSCALL_PROCESS_KILL       = 10,
+    SYSCALL_RTC_READ           = 14,
+};
+
 
 /**
  * CPURegister, store CPU registers values.
@@ -127,16 +143,24 @@ struct InterruptFrame {
 
 
 
-// Activate PIC mask for keyboard only
+/**
+ * @brief Unmask the keyboard IRQ on the master PIC so IRQ1 is delivered.
+ */
 void activate_keyboard_interrupt(void);
 
-// I/O port wait, around 1-4 microsecond, for I/O synchronization purpose
+/**
+ * @brief Busy-wait helper used to delay I/O configuration writes.
+ */
 void io_wait(void);
 
-// Send ACK to PIC - @param irq Interrupt request number destination, note: ACKED_IRQ = irq+PIC1_OFFSET
+/**
+ * @brief Issue an EOI to the PIC(s) for the provided IRQ number.
+ */
 void pic_ack(uint8_t irq);
 
-// Shift PIC interrupt number to PIC1_OFFSET and PIC2_OFFSET (master and slave)
+/**
+ * @brief Reprogram master/slave PIC offsets to 0x20/0x28 and mask lines.
+ */
 void pic_remap(void);
 
 /**
@@ -167,7 +191,9 @@ struct TSSEntry {
     uint32_t unused_register[23];
 } __attribute__((packed));
 
-// Set kernel stack in TSS
+/**
+ * @brief Capture the current kernel stack pointer for privilege transitions.
+ */
 void set_tss_kernel_current_stack(void);
 
 #endif

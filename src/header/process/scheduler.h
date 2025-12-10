@@ -4,31 +4,37 @@
 #include "process.h"
 #include "timer.h"
 /**
- * Read all general purpose register values and set control register.
- * Resume the execution flow back to ctx.eip and ctx.eflags
- * 
- * @note          Implemented in assembly
- * @param context Target context to switch into
+ * @brief Restore CPU registers and resume execution at the supplied context.
+ *
+ * @note Implemented in assembly; never returns to the caller.
  */
 __attribute__((noreturn)) extern void process_context_switch(struct Context ctx);
 
+/**
+ * @brief PIT interrupt handler that snapshots the running task and rotates the queue.
+ */
 void timeInterrupt(struct InterruptFrame frame);
+
+/**
+ * @brief Append a PCB to the scheduler queue (best-effort; drops when full).
+ */
 void addtoqueue(struct ProcessControlBlock *pcb);
+
 /* --- Scheduler --- */
 /**
- * Initialize scheduler before executing init process 
+ * @brief Initialize scheduler state prior to running the first process.
  */
 void scheduler_init(void); 
 
 /**
- * Save context to current running process
- * 
- * @param ctx Context to save to current running process control block
+ * @brief Persist the CPU context of the currently running process.
+ *
+ * @param ctx Snapshot captured from the interrupt stack frame.
  */
 void scheduler_save_context_to_current_running_pcb(struct Context ctx);
 
 /**
- * Trigger the scheduler algorithm and context switch to new process
+ * @brief Pick the next READY PCB and jump into it via context switch.
  */
 __attribute__((noreturn)) void scheduler_switch_to_next_process(void);
 
