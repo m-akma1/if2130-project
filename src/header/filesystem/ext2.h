@@ -18,21 +18,23 @@
 #define INODES_TABLE_BLOCK_COUNT 16u 
 #define INODES_PER_GROUP (INODES_PER_TABLE * INODES_TABLE_BLOCK_COUNT) // number of inodes per group
 
-
-
 /**
- * inodes constant 
- * - reference: https://www.nongnu.org/ext2-doc/ext2.html#inode-table
+ * Inodes constants.
+ * 
+ * REFERENCE: https://www.nongnu.org/ext2-doc/ext2.html#inode-table
  */
+
 #define EXT2_S_IFREG 0x8000 // regular file 
 #define EXT2_S_IFDIR 0x4000 // directory
 
 
-/* FILE TYPE CONSTANT*/
 /**
- * reference: 
- * - https://www.nongnu.org/ext2-doc/ext2.html#linked-directories
- * - Table 4.2. Defined Inode File Type Values
+ * @brief Parameters passed between kernel/userland when performing EXT2 ops.
+ *
+ * Derived from the legacy IF2130 FAT32 driver request structure.
+ * 
+ * REFERENCE: https://www.nongnu.org/ext2-doc/ext2.html#linked-directories
+ * Table 4.2. Defined Inode File Type Values
  */
 
 #define EXT2_FT_UNKNOWN 0 // Unknown File Type
@@ -44,8 +46,7 @@
  * EXT2DriverRequest
  * Derived dand modified from FAT32DriverRequest legacy IF2130 OS 
  */
-struct EXT2DriverRequest
-{
+struct EXT2DriverRequest {
     void *buf; 
     char *name; 
     uint8_t name_len; 
@@ -219,38 +220,43 @@ struct EXT2DirectoryEntry
  */
 
 /**
- * get the name of the entry
- * @param entry the directory entry
- * @return the name of the entry
+ * @brief Return a pointer to the variable-length name portion of an entry.
+ *
+ * @param entry Directory entry whose name will be returned.
+ * @return Pointer to the entry name (not null-terminated).
  */
 char *get_entry_name(void *entry);
 
 /**
- * get the directory entry from the buffer
- * @param ptr the buffer that contains the directory table
- * @param offset the offset of the entry 
- * @return the directory entry
+ * @brief Retrieve the directory entry located at `offset` bytes in `ptr`.
+ *
+ * @param ptr    Buffer containing directory data.
+ * @param offset Byte offset of the entry to read.
+ * @return Pointer to the requested entry within `ptr`.
  */
 struct EXT2DirectoryEntry *get_directory_entry(void *ptr, uint32_t offset);
 
 /**
- * get the next directory entry from the current entry
- * @param entry the current entry
- * @return the next directory entry
+ * @brief Compute the next directory entry by advancing `rec_len` bytes.
+ *
+ * @param entry Current directory entry.
+ * @return Pointer to the next entry.
  */
 struct EXT2DirectoryEntry *get_next_directory_entry(struct EXT2DirectoryEntry *entry);
 
 /**
- * get the record length of the entry
- * @param name_len the length of the name of the entry
- * @return the record length of the entry
+ * @brief Calculate the 4-byte-aligned record length for an entry name.
+ *
+ * @param name_len Length of the name component.
+ * @return Directory record length including header and padding.
  */
 uint16_t get_entry_record_len(uint8_t name_len);
 
 /**
- * get the offset of the first child of the directory
- * @param ptr the buffer that contains the directory table
- * @return the offset of the first child of the directory
+ * @brief Return the byte offset of the first child entry in a directory.
+ *
+ * @param ptr Buffer containing the directory table.
+ * @return Offset to the first valid entry after '.'/"..".
  */
 uint32_t get_dir_first_child_offset(void *ptr);
 
