@@ -5,6 +5,7 @@
 #include "../header/filesystem/ext2.h"
 #include "../header/driver/disk.h"
 #include "../header/stdlib/string.h"
+#include "../header/stdlib/stdlib.h"
 
 /**
  * @brief Retrieve the human-readable name stored after a directory entry header.
@@ -228,29 +229,6 @@ void find(char *filename,int currentnode,char *path){
 }
 
 /**
- * @brief Convert a decimal ASCII string to an integer.
- * @param str Input string (optionally starting with '-').
- * @return Parsed integer value.
- */
-int string_to_int(char *str) {
-    int result = 0;
-    int sign = 1;
-    int i = 0;
-
-    if (str[0] == '-') {
-        sign = -1;
-        i = 1;
-    }
-
-    while (str[i] >= '0' && str[i] <= '9') {
-        result = result * 10 + (str[i] - '0');
-        i++;
-    }
-
-    return result * sign;
-}
-
-/**
  * @brief Minimal shell main loop handling filesystem and process commands.
  * @return Zero (not expected to exit in normal operation).
  */
@@ -273,7 +251,7 @@ int main(void) {
         } else if (strncmp(buf, "ps", 2) == 0){
             syscall(8, 0, 0, 0);
         } else if (strncmp(buf, "kill", 4) == 0){
-            syscall(10, (uint32_t) string_to_int(buf + 5), 0, 0);
+            syscall(10, (uint32_t) atoi(buf + 5), 0, 0);
         }
     }
     return 0;
