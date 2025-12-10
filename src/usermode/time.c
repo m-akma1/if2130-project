@@ -3,6 +3,9 @@
 #include "syscall.h"
 #include "../header/stdlib/string.h"
 #include "stdio.h"
+/**
+ * @brief Calendar timestamp mirrored from the kernel's CMOS structure.
+ */
 struct Time {
     uint32_t second;
     uint32_t minute;
@@ -12,7 +15,9 @@ struct Time {
     uint32_t year;
 };
 
-
+/**
+ * @brief Continuously render the RTC reading at a fixed screen location.
+ */
 int main(void){
     uint32_t row=24;
     uint32_t col=60;
