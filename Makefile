@@ -17,11 +17,15 @@ CFLAGS        = $(DEBUG_CFLAG) $(WARNING_CFLAG) $(STRIP_CFLAG) -m32 -c -I$(SOURC
 AFLAGS        = -f elf32 -g -F dwarf
 LFLAGS        = -T $(SOURCE_FOLDER)/linker.ld -melf_i386
 
-.PHONY: all build run clean disk iso kernel inserter user-shell insert-shell
+.PHONY: all build run clean disk iso kernel inserter user-shell insert-shell time setup dev
 
 all: iso
 
-run: clean disk insert-shell iso
+dev: setup run
+
+setup: clean disk insert-shell
+
+run: iso
 	# By default we don't enable QEMU's gdb server (which binds TCP port 1234).
 	# To enable GDB server set QEMU_GDB_FLAGS, e.g.:
 	#   make run QEMU_GDB_FLAGS="-s -S"
@@ -79,9 +83,26 @@ user-shell: | $(OUTPUT_FOLDER)
 	@size --target=binary $(OUTPUT_FOLDER)/shell
 	@rm -f *.o
 
-insert-shell: disk inserter user-shell
+time:
+	@$(ASM) $(AFLAGS) $(SOURCE_FOLDER)/usermode/crt0.s -o crt0.o
+	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/usermode/time.c -o time.o
+	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/stdlib/string.c -o string.o
+	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/usermode/stdio.c -o stdio.o
+	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/usermode/syscall.c -o syscall.o
+	@$(LIN) -T $(SOURCE_FOLDER)/usermode/time-linker.ld -melf_i386 --oformat=binary \
+		crt0.o time.o string.o stdio.o syscall.o -o $(OUTPUT_FOLDER)/time
+	@echo Linking object time object files and generate flat binary...
+	@$(LIN) -T $(SOURCE_FOLDER)/usermode/time-linker.ld -melf_i386 --oformat=elf32-i386 \
+		crt0.o time.o string.o stdio.o syscall.o -o $(OUTPUT_FOLDER)/time_elf
+	@echo Linking object time object files and generate ELF32 for debugging...
+	@size --target=binary $(OUTPUT_FOLDER)/time
+	@rm -f *.o
+
+insert-shell: disk inserter user-shell time
 	@echo "Inserting shell into root directory (inode 1)..."
 	@cd $(OUTPUT_FOLDER); ./inserter shell 1 $(DISK_NAME).bin
+	@echo "Inserting time into root directory (inode 1)..."
+	@cd $(OUTPUT_FOLDER); ./inserter time 1 $(DISK_NAME).bin
 
 clean:
 	rm -rf *.o *.iso \

@@ -36,6 +36,7 @@ void timeInterrupt(struct InterruptFrame frame){
         .eip=frame.int_stack.eip,
         .cs=frame.int_stack.cs,
         .eflags=frame.int_stack.eflags,
+        .esp=frame.cpu.stack.esp,  // User ESP (set by intsetup.s for interprivilege)
         .ss=0x20 | 0x3,
         .page_directory_virtual_addr=paging_get_current_page_directory_addr()
 
@@ -71,6 +72,7 @@ __attribute__((noreturn)) void scheduler_switch_to_next_process(void){
     queue[head]->metadata.state=READY;
     int temp=(head+1)%PROCESS_COUNT_MAX;
     if(queue[temp] != NULL) {
+        while (queue[temp]->metadata.state!=READY) temp=(temp+1)%PROCESS_COUNT_MAX;
         queue[head]=NULL;
         head=temp;
     }
