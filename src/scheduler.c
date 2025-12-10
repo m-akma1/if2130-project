@@ -72,6 +72,7 @@ __attribute__((noreturn)) void scheduler_switch_to_next_process(void){
     queue[head]->metadata.state=READY;
     int temp=(head+1)%PROCESS_COUNT_MAX;
     if(queue[temp] != NULL) {
+        while (queue[temp]->metadata.state!=READY) temp=(temp+1)%PROCESS_COUNT_MAX;
         queue[head]=NULL;
         head=temp;
     }

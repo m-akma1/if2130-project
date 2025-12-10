@@ -3,7 +3,8 @@
 #include "header/paging/paging.h"
 #include "header/stdlib/string.h"
 #include "header/cpu/gdt.h"
-
+#include "header/text/framebuffer.h"
+uint32_t newest_pid=0;
 struct processManagerState process_manager_state={
     .active={0},
     .active_process_count=0
@@ -62,7 +63,8 @@ int32_t process_create_user_process(struct EXT2DriverRequest request) {
     uint32_t p_index = process_list_get_inactive_index();
     struct ProcessControlBlock *new_pcb = &(_process_list[p_index]);
 
-    new_pcb->metadata.pid = p_index;
+    new_pcb->metadata.pid = newest_pid;
+    newest_pid++;
     process_manager_state.active[p_index]=true;
     process_manager_state.active_process_count++;
 
@@ -81,6 +83,8 @@ int32_t process_create_user_process(struct EXT2DriverRequest request) {
         goto exit_cleanup;
     }
     paging_use_page_directory(oldpg);
+    memcpy(new_pcb->metadata.name,request.name,request.name_len+1);
+    new_pcb->metadata.name[request.name_len+1]='\0';
     new_pcb->metadata.state = READY;
     
     new_pcb->context.cpu.index.edi = 0;
@@ -108,4 +112,58 @@ exit_cleanup:
     return retcode;
 }
 
-
+/**
+ * Destroy process then release page directory and process control block
+ * 
+ * @param pid Process ID to delete
+ * @return    True if process destruction success
+ */
+bool process_destroy(uint32_t pid){
+    for (int i = 0; i < PROCESS_COUNT_MAX; i++)
+    {
+        if((_process_list[i].metadata.pid == pid)){
+            _process_list[i].metadata.state=TERMINATED;
+            for(int j=0; j< PROCESS_PAGE_FRAME_COUNT_MAX; j++){
+                paging_free_user_page_frame(_process_list[i].context.page_directory_virtual_addr, _process_list[i].memory.virtual_addr_used[j]);
+            }
+            paging_free_page_directory(_process_list[i].context.page_directory_virtual_addr);
+            process_manager_state.active[i]=false;
+            process_manager_state.active_process_count--;
+            return true;
+        }
+    }
+   return false;
+}
+int32_t exec(uint32_t parent_inode,char name[]){
+    int len= strlen(name);
+    char temp[len+1];
+    memcpy(temp,name,len);
+    struct EXT2DriverRequest request = {
+        .buf                   = (uint8_t*) 0,
+        .name                  = temp,
+        .parent_inode          = parent_inode,
+        .buffer_size           = 0x100000,
+        .name_len              = len,
+    };
+    return process_create_user_process(request);
+}
+bool kill(uint32_t pid){
+    return process_destroy(pid);
+}
+void ps(){
+struct FBAttribute yes={
+        .color=0x7b,
+        .len=28,
+        .Atcursor=1
+    };
+    puts("currently running process:\n",&yes,0);
+    for (int i = 0; i < PROCESS_COUNT_MAX; i++)
+    {
+        if((process_manager_state.active[i])){
+            yes.len=7;
+            puts(_process_list[i].metadata.name,&yes,0);
+            yes.len=1;
+            puts("\n",&yes,0);
+        }
+    }
+}

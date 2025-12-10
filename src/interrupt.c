@@ -69,15 +69,14 @@ void syscall(struct InterruptFrame frame) {
         case 7: 
             keyboard_state_activate();
             break;
+        case 8:
+            ps();    
+            break;
+        case 9:
+            exec(frame.cpu.general.ebx,(char *)frame.cpu.general.ecx);
+            break;
         case 10:
-                struct EXT2DriverRequest request = {
-                .buf                   = (uint8_t*) 0,
-                .name                  = "time",
-                .parent_inode          = 1,
-                .buffer_size           = 0x100000,
-                .name_len              = 4,
-            };
-            process_create_user_process(request);
+            kill(frame.cpu.general.ebx);
             break;
         case 14:
             read_rtc((struct Time*) frame.cpu.general.ebx);

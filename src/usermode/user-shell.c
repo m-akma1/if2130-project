@@ -167,6 +167,26 @@ void find(char *filename,int currentnode,char *path){
         offset += entry->rec_len;
     }
 }
+
+int string_to_int(char *str) {
+    int result = 0;
+    int sign = 1;
+    int i = 0;
+    
+    // Handle negative numbers
+    if (str[0] == '-') {
+        sign = -1;
+        i = 1;
+    }
+    
+    // Convert each digit
+    while (str[i] >= '0' && str[i] <= '9') {
+        result = result * 10 + (str[i] - '0');
+        i++;
+    }
+    
+    return result * sign;
+}
 int main(void) {
     char buf[999];
     puts("hai\n");
@@ -183,7 +203,17 @@ int main(void) {
             mkdir(buf+6,currentnode);
         }else if(!memcmp(buf,"find",4)){
             find(buf+5,currentnode,"/");
+        } else if(!memcmp(buf,"ps",2)){
+            syscall(8,0,0,0);
+        } else if(!memcmp(buf,"kill",4)){
+            syscall(10,(uint32_t) string_to_int(buf+5),0,0);
+        }
+        else{
+            syscall(9,(uint32_t)currentnode,(uint32_t)buf,0);
         }
     }
     return 0;
 }
+
+
+

@@ -78,7 +78,7 @@ typedef enum PROCESS_STATE {
  */
 struct ProcessControlBlock {
     struct {
-        int pid;
+        uint32_t pid;
         PROCESS_STATE state;
         char name[8];
     } metadata;
@@ -120,5 +120,7 @@ int32_t process_create_user_process(struct EXT2DriverRequest request);
  * @return    True if process destruction success
  */
 bool process_destroy(uint32_t pid);
-
+int32_t exec(uint32_t parent_inode,char name[]);
+bool kill(uint32_t pid);
+void ps();
 #endif
