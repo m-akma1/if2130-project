@@ -22,10 +22,12 @@ __attribute__((aligned(0x1000))) struct PageDirectory _paging_kernel_page_direct
 };
 
 static struct PageManagerState page_manager_state = {
+    // Reserve page frame 0 (first 4 MiB) for the kernel to avoid overwriting kernel text/data.
     .page_frame_map = {
-        [0 ... PAGE_FRAME_MAX_COUNT - 1] = false
+        [0] = true,
+        [1 ... PAGE_FRAME_MAX_COUNT - 1] = false
     },
-    .free_page_frame_count = PAGE_FRAME_MAX_COUNT,
+    .free_page_frame_count = PAGE_FRAME_MAX_COUNT - 1,
 
     // TODO: Initialize page manager state properly
 };

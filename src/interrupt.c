@@ -74,9 +74,9 @@ void syscall(struct InterruptFrame frame) {
 void main_interrupt_handler(struct InterruptFrame frame){
     switch (frame.int_number)
     {
-    case 0x21:
+    case PIC1_OFFSET + IRQ_KEYBOARD:
         keyboard_isr();
-        pic_ack(frame.int_number);
+        pic_ack(IRQ_KEYBOARD);
         break;
     case 0x30:
         syscall(frame);
