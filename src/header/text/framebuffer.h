@@ -52,5 +52,12 @@ void framebuffer_clear(void);
 void framebuffer_scroll_up(void);
 
 uint16_t get_cursor_position(void);
-void puts(char *buf,uint32_t len, uint32_t color);
+struct FBAttribute
+{
+    int color;
+    int len;
+    bool Atcursor;
+};
+
+void puts(char *buf,struct FBAttribute *atttribute, uint16_t pos);
 #endif

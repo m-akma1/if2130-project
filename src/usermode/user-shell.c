@@ -68,7 +68,12 @@ void ls(int currentnode){
         // Print the entry name if it has a valid name length
         if (entry->name_len > 0) {
             char *name = get_entry_name(entry);
-            syscall(6, (uint32_t) name, entry->name_len, 0xF);
+            struct FBAttribute yes={
+                .color=0x7b,
+                .len=entry->name_len,
+                .Atcursor=1
+            };
+            syscall(6, (uint32_t) name,(uint32_t) &yes, 0);
             puts(" \0");
         }
         

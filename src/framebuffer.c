@@ -90,16 +90,17 @@ void print(char s[]){
         }
     }
 }
-void puts(char *buf,uint32_t len, uint32_t color){
-    uint16_t pos=get_cursor_position();
+
+void puts(char *buf,struct FBAttribute *atttribute, uint16_t pos){
+    if(atttribute->Atcursor) pos=get_cursor_position();
     int x=get_cursor_x(pos);
-    int y=get_cursor_y(pos);    
-    for (uint32_t i = 0; i < len; i++)
+    int y=get_cursor_y(pos);
+    for (int i = 0; i < atttribute->len; i++)
     {
         if(buf[i]=='\b'){
             if(x!=0){
                 x--;
-                framebuffer_write(y,x,0x20,(color>>8)&0xf,color&0xf);
+                framebuffer_write(y,x,0x20,(atttribute->color>>8)&0xf,atttribute->color&0xf);
             }
         }
         else if(buf[i]=='\n'){
@@ -123,9 +124,9 @@ void puts(char *buf,uint32_t len, uint32_t color){
                     y = 24; // Stay on last row
                 }
             }
-            framebuffer_write(y,x,buf[i],(color>>8)&0xf,color&0xf);
+            framebuffer_write(y,x,buf[i],(atttribute->color>>8)&0xf,atttribute->color&0xf);
             x++;
         }
     }
-    framebuffer_set_cursor(y,x);
+    if (atttribute->Atcursor) framebuffer_set_cursor(y,x);
 }
