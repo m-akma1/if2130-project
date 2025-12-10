@@ -17,9 +17,6 @@
 // Operating system page directory, using page size PAGE_FRAME_SIZE (4 MiB)
 extern struct PageDirectory _paging_kernel_page_directory;
 
-
-
-
 /**
  * Page Directory Entry Flag, only first 8 bit
  * 
@@ -27,8 +24,14 @@ extern struct PageDirectory _paging_kernel_page_directory;
  * ...
  */
 struct PageDirectoryEntryFlag {
-    uint8_t present_bit        : 1;
-    // TODO : Continue. Note: Only 8-bit flags
+    uint8_t present_bit           : 1;
+    uint8_t write_bit             : 1; 
+    uint8_t us_bit                : 1;
+    uint8_t pwt_bit               : 1;
+    uint8_t pcd_bit               : 1;
+    uint8_t accessed_bit          : 1;
+    uint8_t dirty_bit             : 1;
+    uint8_t use_pagesize_4_mb     : 1;
 } __attribute__((packed));
 
 /**
@@ -47,7 +50,11 @@ struct PageDirectoryEntryFlag {
 struct PageDirectoryEntry {
     struct PageDirectoryEntryFlag flag;
     uint16_t global_page    : 1;
-    // TODO : Continue, Use uint16_t + bitfield here, Do not use uint8_t
+    uint16_t ignored        : 3;
+    uint16_t pat            : 1;
+    uint16_t higher_address : 8;
+    uint16_t reserved       : 1;    
+    uint16_t lower_address  : 10;    
 } __attribute__((packed));
 
 /**
@@ -61,7 +68,7 @@ struct PageDirectoryEntry {
  * @param table Fixed-width array of PageDirectoryEntry with size PAGE_ENTRY_COUNT
  */
 struct PageDirectory {
-    // TODO : Implement
+    struct PageDirectoryEntry table[PAGE_ENTRY_COUNT];
 } __attribute__((packed));
 
 /**
@@ -133,4 +140,38 @@ bool paging_allocate_user_page_frame(struct PageDirectory *page_dir, void *virtu
  */
 bool paging_free_user_page_frame(struct PageDirectory *page_dir, void *virtual_addr);
 
+
+/* --- Process-related Memory Management --- */
+#define PAGING_DIRECTORY_TABLE_MAX_COUNT 32
+
+/**
+ * Create new page directory prefilled with 1 page directory entry for kernel higher half mapping
+ * 
+ * @return Pointer to page directory virtual address. Return NULL if allocation failed
+ */
+struct PageDirectory* paging_create_new_page_directory(void);
+
+/**
+ * Free page directory and delete all page directory entry
+ * 
+ * @param page_dir Pointer to page directory virtual address
+ * @return         True if free operation success 
+ */
+bool paging_free_page_directory(struct PageDirectory *page_dir);
+
+/**
+ * Get currently active page directory virtual address from CR3 register
+ * 
+ * @note   Assuming page directories lives in kernel memory
+ * @return Page directory virtual address currently active (CR3)
+ */
+struct PageDirectory* paging_get_current_page_directory_addr(void);
+
+/**
+ * Change active page directory (indirectly trigger TLB flush for all non-global entry)
+ * 
+ * @note                        Assuming page directories lives in kernel memory
+ * @param page_dir_virtual_addr Page directory virtual address to switch into
+ */
+void paging_use_page_directory(struct PageDirectory *page_dir_virtual_addr);
 #endif
