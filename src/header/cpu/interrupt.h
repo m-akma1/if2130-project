@@ -66,12 +66,17 @@ enum SyscallNumber {
     SYSCALL_FS_READ            = 0,
     SYSCALL_FS_READ_DIR        = 1,
     SYSCALL_FS_WRITE           = 2,
+    SYSCALL_FS_DELETE          = 3,
     SYSCALL_KEYBOARD_BUFFER    = 4,
+    SYSCALL_PUTCHAR            = 5,
     SYSCALL_FRAMEBUFFER_PUTS   = 6,
     SYSCALL_KEYBOARD_ACTIVATE  = 7,
     SYSCALL_PROCESS_LIST       = 8,
     SYSCALL_PROCESS_EXEC       = 9,
     SYSCALL_PROCESS_KILL       = 10,
+    SYSCALL_FS_RENAME          = 11,
+    SYSCALL_FS_OPEN            = 12,
+    SYSCALL_FS_CLOSE           = 13,
     SYSCALL_RTC_READ           = 14,
 };
 

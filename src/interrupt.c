@@ -2,6 +2,7 @@
 #include "header/driver/keyboard.h"
 #include "header/cpu/gdt.h"
 #include "header/filesystem/ext2.h"
+#include "header/filesystem/syscall_bridge.h"
 #include "header/stdlib/string.h"
 #include "header/text/framebuffer.h"
 #include "header/process/scheduler.h"
@@ -46,18 +47,22 @@ void activate_keyboard_interrupt(void) {
 static void syscall(struct InterruptFrame frame) {
     switch (frame.cpu.general.eax) {
         case SYSCALL_FS_READ:
-            *((uint32_t*) frame.cpu.general.ecx) = read(
-                *(struct EXT2DriverRequest*) frame.cpu.general.ebx
-            );
+            *((uint32_t*) frame.cpu.general.ecx) = fs_syscall_read((struct EXT2DriverRequest*) frame.cpu.general.ebx);
             break;
         case SYSCALL_FS_READ_DIR:
-            *((uint32_t*) frame.cpu.general.ecx) = read_directory((struct EXT2DriverRequest*) frame.cpu.general.ebx);
+            *((uint32_t*) frame.cpu.general.ecx) = fs_syscall_read_dir((struct EXT2DriverRequest*) frame.cpu.general.ebx);
             break;
         case SYSCALL_FS_WRITE:
-            *((uint32_t*) frame.cpu.general.ecx) = write((struct EXT2DriverRequest*) frame.cpu.general.ebx);
+            *((uint32_t*) frame.cpu.general.ecx) = fs_syscall_write((struct EXT2DriverRequest*) frame.cpu.general.ebx);
+            break;
+        case SYSCALL_FS_DELETE:
+            *((uint32_t*) frame.cpu.general.ecx) = fs_syscall_delete((struct EXT2DriverRequest*) frame.cpu.general.ebx);
             break;
         case SYSCALL_KEYBOARD_BUFFER:
             get_keyboard_buffer((char*) frame.cpu.general.ebx);
+            break;
+        case SYSCALL_PUTCHAR:
+            framebuffer_putchar((char) frame.cpu.general.ebx);
             break;
         case SYSCALL_FRAMEBUFFER_PUTS:
             puts(
@@ -77,6 +82,13 @@ static void syscall(struct InterruptFrame frame) {
             break;
         case SYSCALL_PROCESS_KILL:
             kill(frame.cpu.general.ebx);
+            break;
+        case SYSCALL_FS_RENAME:
+            *((uint32_t*) frame.cpu.general.ecx) = fs_syscall_rename((struct EXT2DriverRequest*) frame.cpu.general.ebx);
+            break;
+        case SYSCALL_FS_OPEN:
+        case SYSCALL_FS_CLOSE:
+            *((uint32_t*) frame.cpu.general.ecx) = (uint32_t) -1;
             break;
         case SYSCALL_RTC_READ:
             read_rtc((struct Time*) frame.cpu.general.ebx);
