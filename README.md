@@ -82,7 +82,24 @@ sudo apt install gcc nasm ld-dev qemu-system-x86 make genisoimage
 * `make run` – Boots OS in QEMU
 * `make clean` – Removes build artifacts
 
----
+### Inserter
+
+To insert file to the `storage.bin`, use this command:
+1. Make the inserter and disk:
+
+   ```bash
+   make inserter disk
+   ```
+2. Insert the file to the storage bin
+
+   ```bash
+   ./bin/inserter filename.txt 1 ./bin/strorage.bin
+   ```
+
+Full use of inserter: `inserter [-f] <file> <parent_inode> <storage.bin>`   
+
+
+`-f` : replace if the entry already exists
 
 ## Repository Structure
 
