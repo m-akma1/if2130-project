@@ -1151,3 +1151,85 @@ int8_t delete(struct EXT2DriverRequest request) {
 }
 // → Removes file/directory and cleans up all resources
 
+int8_t rename_entry(struct EXT2DriverRequest *request) {
+    if (request == NULL || request->name == NULL || request->buf == NULL) {
+        return -1;
+    }
+
+    uint32_t parent_inode_num = request->parent_inode;
+    uint32_t parent_group = inode_to_bgd(parent_inode_num);
+    uint32_t parent_local = inode_to_local(parent_inode_num);
+
+    if (parent_group >= GROUPS_COUNT) {
+        return 3;
+    }
+
+    uint32_t parent_table_block = bgd_table.table[parent_group].bg_inode_table +
+                                  (parent_local / INODES_PER_TABLE);
+    struct EXT2InodeTable inode_table;
+    read_blocks(&inode_table, parent_table_block, 1);
+    struct EXT2Inode *parent_inode = &inode_table.table[parent_local % INODES_PER_TABLE];
+
+    if (!(parent_inode->i_mode & EXT2_S_IFDIR)) {
+        return 3;
+    }
+
+    uint8_t dir_block[BLOCK_SIZE];
+    read_blocks(dir_block, parent_inode->i_block[0], 1);
+
+    struct EXT2DirectoryEntry *entry = get_directory_entry(dir_block, 0);
+    uint32_t offset = 0;
+    struct EXT2DirectoryEntry *target = NULL;
+    struct EXT2DirectoryEntry *cursor = entry;
+
+    while (offset < BLOCK_SIZE && cursor->inode != 0) {
+        char *entry_name = get_entry_name(cursor);
+        if (cursor->name_len == request->name_len &&
+            memcmp(entry_name, request->name, cursor->name_len) == 0) {
+            target = cursor;
+        }
+        offset += cursor->rec_len;
+        cursor = get_next_directory_entry(cursor);
+    }
+
+    if (target == NULL) {
+        return 1;
+    }
+
+    size_t new_name_len = request->buffer_size;
+    if (new_name_len == 0) {
+        new_name_len = strlen((char *) request->buf);
+    }
+
+    if (new_name_len == 0 || new_name_len > 255) {
+        return -1;
+    }
+
+    cursor = entry;
+    offset = 0;
+    while (offset < BLOCK_SIZE && cursor->inode != 0) {
+        if (cursor != target) {
+            char *entry_name = get_entry_name(cursor);
+            if (cursor->name_len == new_name_len &&
+                memcmp(entry_name, request->buf, new_name_len) == 0) {
+                return 2;
+            }
+        }
+        offset += cursor->rec_len;
+        cursor = get_next_directory_entry(cursor);
+    }
+
+    size_t header_size = sizeof(struct EXT2DirectoryEntry);
+    if (target->rec_len < header_size + new_name_len) {
+        return 4;
+    }
+
+    char *target_name = get_entry_name(target);
+    memset(target_name, 0, target->rec_len - header_size);
+    memcpy(target_name, request->buf, new_name_len);
+    target->name_len = (uint16_t) new_name_len;
+
+    write_blocks(dir_block, parent_inode->i_block[0], 1);
+    return 0;
+}
+

@@ -345,6 +345,13 @@ int8_t write(struct EXT2DriverRequest *request);
  */
 int8_t delete(struct EXT2DriverRequest request);
 
+/**
+ * @brief Rename an entry inside a directory.
+ * @param request `name`/`name_len` describe the current entry, `buf` points to the new name buffer, `buffer_size` is the new name length.
+ * @return Error code: 0 success - 1 not found - 2 duplicate target - 3 invalid parent - 4 insufficient space -1 unknown
+ */
+int8_t rename_entry(struct EXT2DriverRequest *request);
+
 /* =============================== MEMORY ==========================================*/
 
 /**
