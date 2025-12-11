@@ -22,7 +22,7 @@ void framebuffer_set_cursor(uint8_t r, uint8_t c) {
 void framebuffer_clear(void) {
     for (int i = 0; i < 80*25; i++) {
         FRAMEBUFFER_MEMORY_OFFSET[i*2]= 0x0;
-        FRAMEBUFFER_MEMORY_OFFSET[i*2 +1]=0xb7;
+        FRAMEBUFFER_MEMORY_OFFSET[i*2 +1]=FRAMEBUFFER_ATTR_DEFAULT;
     }
 }
 
@@ -34,10 +34,10 @@ void framebuffer_scroll_up(void) {
     uint8_t *last_line = FRAMEBUFFER_MEMORY_OFFSET + (24 * 80 * 2);
     
     memset(last_line, 0x20, 160); 
-    
-    for (int i = 1; i < 160; i += 2) {
-        last_line[i] = 0xb7;  
-    } 
+    for (int i = 0; i < 160; i += 2) {
+        last_line[i] = 0x20;
+        last_line[i + 1] = FRAMEBUFFER_ATTR_DEFAULT;
+    }
 }
 
 uint16_t get_cursor_position(void) {
@@ -62,7 +62,7 @@ int get_cursor_y(uint16_t pos) {
 
 void framebuffer_putchar(char c) {
     struct FBAttribute attr = {
-        .color = 0x0f,
+        .color = FRAMEBUFFER_ATTR_DEFAULT,
         .len = 1,
         .Atcursor = true,
     };
@@ -96,7 +96,7 @@ void print(char s[]) {
                     y = 24; // Stay on last row
                 }
             }
-            framebuffer_write(y,x,s[i],0xf,0x0);
+            framebuffer_write(y,x,s[i],FRAMEBUFFER_DEFAULT_FG,FRAMEBUFFER_DEFAULT_BG);
             x++;
             framebuffer_set_cursor(y,x);
             i++;
@@ -108,12 +108,15 @@ void puts(char *buf,struct FBAttribute *atttribute, uint16_t pos) {
     if (atttribute->Atcursor) pos=get_cursor_position();
     int x=get_cursor_x(pos);
     int y=get_cursor_y(pos);
+    uint8_t color = (uint8_t)(atttribute->color & 0xFF);
+    uint8_t fg = color & 0x0F;
+    uint8_t bg = (color >> 4) & 0x0F;
     for (int i = 0; i < atttribute->len; i++)
     {
         if (buf[i]=='\b') {
             if (x!=0) {
                 x--;
-                framebuffer_write(y,x,0x20,(atttribute->color>>8)&0xf,atttribute->color&0xf);
+                framebuffer_write(y,x,0x20,fg,bg);
             }
         }
         else if (buf[i]=='\n') {
@@ -137,7 +140,7 @@ void puts(char *buf,struct FBAttribute *atttribute, uint16_t pos) {
                     y = 24; // Stay on last row
                 }
             }
-            framebuffer_write(y,x,buf[i],(atttribute->color>>8)&0xf,atttribute->color&0xf);
+            framebuffer_write(y,x,buf[i],fg,bg);
             x++;
         }
     }

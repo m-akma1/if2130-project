@@ -153,7 +153,7 @@ bool kill(uint32_t pid){
 
 void ps(void){
 struct FBAttribute yes={
-        .color=0x7b,
+    .color=FRAMEBUFFER_ATTR_DEFAULT,
         .len=28,
         .Atcursor=1
     };

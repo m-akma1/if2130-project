@@ -22,7 +22,7 @@ int main(void){
     uint32_t row=24;
     uint32_t col=60;
     struct FBAttribute p={
-        .color=0x7b,
+        .color=0xf,
         .len=19,
         .Atcursor=0
     };

@@ -9,7 +9,7 @@
 #include "stdlib.h"
 #include "string.h"
 
-#define STDIO_DEFAULT_COLOR 0x7B
+#define STDIO_DEFAULT_COLOR 0xF
 #define STDIO_EOF          (-1)
 #define STDIO_SCANF_MAX_WIDTH 0x7FFFFFFF
 

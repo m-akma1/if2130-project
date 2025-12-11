@@ -9,6 +9,13 @@
 #define CURSOR_PORT_CMD    0x03D4
 #define CURSOR_PORT_DATA   0x03D5
 
+#define FRAMEBUFFER_COLOR_BLACK 0x0
+#define FRAMEBUFFER_COLOR_WHITE 0xF
+#define FRAMEBUFFER_DEFAULT_FG  FRAMEBUFFER_COLOR_WHITE
+#define FRAMEBUFFER_DEFAULT_BG  FRAMEBUFFER_COLOR_BLACK
+#define FRAMEBUFFER_ATTR(fg, bg) ((((bg) & 0x0F) << 4) | ((fg) & 0x0F))
+#define FRAMEBUFFER_ATTR_DEFAULT FRAMEBUFFER_ATTR(FRAMEBUFFER_DEFAULT_FG, FRAMEBUFFER_DEFAULT_BG)
+
 /**
  * Terminal framebuffer
  * Resolution: 80x25
@@ -45,7 +52,7 @@ void framebuffer_set_cursor(uint8_t r, uint8_t c);
 
 /**
  * Set all cell in framebuffer character to 0x00 (empty character)
- * and color to 0x07 (gray character & black background)
+ * and color to FRAMEBUFFER_ATTR_DEFAULT (white character & black background)
  * Extra note: It's allowed to use different color palette for this
  *
  */
