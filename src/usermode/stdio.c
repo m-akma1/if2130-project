@@ -7,6 +7,7 @@
 #include "../header/cpu/interrupt.h"
 #include "syscall.h"
 #include "stdio.h"
+#include "../header/stdlib/stdlib.h"
 
 #define STDIO_DEFAULT_COLOR 0x7B
 #define STDIO_EOF          (-1)
@@ -59,8 +60,6 @@ static void format_pointer(struct PrintState *state, uint32_t value, int width, 
 static int vformat(struct PrintState *state, const char *fmt, va_list args);
 
 static char keyboard_read_char(void);
-static bool is_space_char(int c);
-static bool is_digit_char(int c);
 static int digit_value(int c);
 static void consume_input_whitespace(struct ScanSource *source);
 static int source_get(struct ScanSource *source);
@@ -375,16 +374,8 @@ static char keyboard_read_char(void) {
     while (!ch) {
         syscall(SYSCALL_KEYBOARD_BUFFER, (uint32_t) &ch, 0, 0);
     }
-    framebuffer_write(&ch, 1);
+    putchar(ch);
     return ch;
-}
-
-static bool is_space_char(int c) {
-    return c == ' ' || c == '\n' || c == '\t' || c == '\r' || c == '\v' || c == '\f';
-}
-
-static bool is_digit_char(int c) {
-    return c >= '0' && c <= '9';
 }
 
 static int digit_value(int c) {
@@ -404,7 +395,7 @@ static void consume_input_whitespace(struct ScanSource *source) {
     int ch;
     do {
         ch = source_get(source);
-    } while (ch != STDIO_EOF && is_space_char(ch));
+    } while (ch != STDIO_EOF && isspace(ch));
     if (ch != STDIO_EOF) {
         source_unget(source, ch);
     }
@@ -514,7 +505,7 @@ static int vscan(struct ScanSource *source, const char *fmt, va_list args) {
     int assigned = 0;
 
     while (*fmt) {
-        if (is_space_char(*fmt)) {
+        if (isspace((unsigned char) *fmt)) {
             consume_input_whitespace(source);
             fmt++;
             continue;
@@ -554,9 +545,9 @@ static int vscan(struct ScanSource *source, const char *fmt, va_list args) {
         }
 
         int width = -1;
-        if (is_digit_char(*fmt)) {
+        if (isdigit((unsigned char) *fmt)) {
             width = 0;
-            while (is_digit_char(*fmt)) {
+            while (isdigit((unsigned char) *fmt)) {
                 width = width * 10 + (*fmt - '0');
                 fmt++;
             }
@@ -593,7 +584,7 @@ static int vscan(struct ScanSource *source, const char *fmt, va_list args) {
                 bool hit_eof = false;
                 while (limit > 0) {
                     int ch = source_get(source);
-                    if (ch == STDIO_EOF || is_space_char(ch)) {
+                    if (ch == STDIO_EOF || isspace(ch)) {
                         if (ch == STDIO_EOF) {
                             hit_eof = true;
                         } else {
@@ -693,7 +684,7 @@ static void string_stream_unget(int ch, void *ctx) {
 
 int putchar(int c) {
     char ch = (char) c;
-    framebuffer_write(&ch, 1);
+    syscall(SYSCALL_PUTCHAR, (uint32_t) (uint8_t) ch, 0, 0);
     return (unsigned char) ch;
 }
 
@@ -715,37 +706,129 @@ char get(void) {
     return (char) getchar();
 }
 
-void gets(char *buf) {
-    if (buf == NULL) {
-        return;
+ssize_t read_line(char *buf, size_t len) {
+    if (buf == NULL || len == 0) {
+        return -1;
     }
 
     size_t idx = 0;
+    bool saw_data = false;
     while (1) {
         int ch = getchar();
         if (ch == STDIO_EOF) {
-            buf[idx] = '\0';
+            if (!saw_data) {
+                buf[0] = '\0';
+                return -1;
+            }
             break;
         }
-        if (ch == '\b') {
+        if (ch == '\n') {
+            break;
+        }
+        if (ch == '\r') {
+            continue;
+        }
+        if (ch == '\b' || ch == 0x7F) {
             if (idx > 0) {
                 idx--;
             }
             continue;
         }
-        if (ch == '\n' || ch == '\r') {
-            buf[idx] = '\0';
-            break;
+        saw_data = true;
+        if (idx + 1 < len) {
+            buf[idx++] = (char) ch;
         }
-        buf[idx++] = (char) ch;
     }
+    buf[idx] = '\0';
+    return (ssize_t) idx;
 }
 
-void puts(const char *buf) {
+ssize_t getline(char **lineptr, size_t *bufsize) {
+    if (lineptr == NULL || bufsize == NULL) {
+        return -1;
+    }
+
+    if (*lineptr == NULL || *bufsize == 0) {
+        size_t initial = 64;
+        char *buffer = malloc(initial);
+        if (buffer == NULL) {
+            return -1;
+        }
+        *lineptr = buffer;
+        *bufsize = initial;
+    }
+
+    size_t len = 0;
+    while (1) {
+        int ch = getchar();
+        if (ch == STDIO_EOF) {
+            if (len == 0) {
+                (*lineptr)[0] = '\0';
+                return -1;
+            }
+            break;
+        }
+        if (ch == '\r') {
+            continue;
+        }
+        if (ch == '\b' || ch == 0x7F) {
+            if (len > 0) {
+                len--;
+            }
+            continue;
+        }
+
+        if (len + 1 >= *bufsize) {
+            size_t new_size = (*bufsize < 64) ? 64 : (*bufsize * 2);
+            while (new_size <= len + 1) {
+                new_size *= 2;
+            }
+            char *resized = realloc(*lineptr, new_size);
+            if (resized == NULL) {
+                return -1;
+            }
+            *lineptr = resized;
+            *bufsize = new_size;
+        }
+
+        (*lineptr)[len++] = (char) ch;
+        if (ch == '\n') {
+            break;
+        }
+    }
+
+    (*lineptr)[len] = '\0';
+    return (ssize_t) len;
+}
+
+void gets(char *buf) {
     if (buf == NULL) {
         return;
     }
+    read_line(buf, SIZE_MAX);
+}
+
+char *fgets(char *buf, size_t len) {
+    if (buf == NULL || len == 0) {
+        return NULL;
+    }
+    ssize_t read = read_line(buf, len);
+    if (read < 0) {
+        return NULL;
+    }
+    return buf;
+}
+
+int fputs(const char *buf) {
+    if (buf == NULL) {
+        return -1;
+    }
     framebuffer_write(buf, strlen(buf));
+    return 0;
+}
+
+void puts(const char *buf) {
+    (void) fputs(buf);
 }
 
 int printf(const char *fmt, ...) {
@@ -842,5 +925,29 @@ int vsscanf(const char *str, const char *fmt, va_list args) {
 int fread(uint32_t request) {
     int retcode;
     syscall(SYSCALL_FS_READ, request, (uint32_t) &retcode, 0);
+    return retcode;
+}
+
+int fread_dir(uint32_t request) {
+    int retcode;
+    syscall(SYSCALL_FS_READ_DIR, request, (uint32_t) &retcode, 0);
+    return retcode;
+}
+
+int fwrite(uint32_t request) {
+    int retcode;
+    syscall(SYSCALL_FS_WRITE, request, (uint32_t) &retcode, 0);
+    return retcode;
+}
+
+int fdelete(uint32_t request) {
+    int retcode;
+    syscall(SYSCALL_FS_DELETE, request, (uint32_t) &retcode, 0);
+    return retcode;
+}
+
+int frename(uint32_t request) {
+    int retcode;
+    syscall(SYSCALL_FS_RENAME, request, (uint32_t) &retcode, 0);
     return retcode;
 }

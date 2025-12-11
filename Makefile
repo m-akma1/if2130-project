@@ -88,13 +88,14 @@ time:
 	@$(ASM) $(AFLAGS) $(SOURCE_FOLDER)/usermode/crt0.s -o crt0.o
 	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/usermode/time.c -o time.o
 	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/stdlib/string.c -o string.o
+	@$(CC)  $(CFLAGS) -fno-pie -DUSERMODE_STDLIB $(SOURCE_FOLDER)/stdlib/stdlib.c -o stdlib.o
 	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/usermode/stdio.c -o stdio.o
 	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/usermode/syscall.c -o syscall.o
 	@$(LIN) -T $(SOURCE_FOLDER)/usermode/time-linker.ld -melf_i386 --oformat=binary \
-		crt0.o time.o string.o stdio.o syscall.o -o $(OUTPUT_FOLDER)/time
+		crt0.o time.o string.o stdlib.o stdio.o syscall.o -o $(OUTPUT_FOLDER)/time
 	@echo Linking object time object files and generate flat binary...
 	@$(LIN) -T $(SOURCE_FOLDER)/usermode/time-linker.ld -melf_i386 --oformat=elf32-i386 \
-		crt0.o time.o string.o stdio.o syscall.o -o $(OUTPUT_FOLDER)/time_elf
+		crt0.o time.o string.o stdlib.o stdio.o syscall.o -o $(OUTPUT_FOLDER)/time_elf
 	@echo Linking object time object files and generate ELF32 for debugging...
 	@size --target=binary $(OUTPUT_FOLDER)/time
 	@rm -f *.o

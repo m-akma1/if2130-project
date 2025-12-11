@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include <stdbool.h>
 
 /**
  * @brief Sets n bytes of memory area to constant byte value.
@@ -199,5 +200,11 @@ char *strstr(const char *haystack, const char *needle);
  * @return Pointer to next token or NULL if none remain.
  */
 char *strtok(char *restrict str, const char *restrict delim);
+char *strtok_r(char *restrict str, const char *restrict delim, char **restrict state);
+
+int isspace(int c);
+int isdigit(int c);
+bool startswith(const char *str, const char *prefix);
+char *strtrim(char *str);
 
 #endif

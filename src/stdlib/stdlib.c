@@ -5,6 +5,9 @@
 #include "../header/stdlib/string.h"
 #include "../header/stdlib/stdlib.h"
 
+#define PATH_COMPONENT_LIMIT   64U
+#define PATH_JOIN_STACK_BYTES 512U
+
 #ifdef USERMODE_STDLIB
 
 #define HEAP_ALIGNMENT 4U
@@ -184,9 +187,33 @@ void *realloc(void *ptr, size_t size) {
     return new_ptr;
 }
 
+char *strdup(const char *str) {
+    if (str == NULL) {
+        return NULL;
+    }
+    size_t len = strlen(str) + 1;
+    char *dup = malloc(len);
+    if (dup == NULL) {
+        return NULL;
+    }
+    memcpy(dup, str, len);
+    return dup;
+}
+
 // Guard for usermode-specific heap functions
 
 #endif /* USERMODE_STDLIB */
+
+size_t strnlen_s(const char *str, size_t max_len) {
+    if (str == NULL) {
+        return 0;
+    }
+    size_t len = 0;
+    while (len < max_len && str[len] != '\0') {
+        len++;
+    }
+    return len;
+}
 
 bool is_space_char(int c) {
     return c == ' ' 
@@ -313,6 +340,19 @@ unsigned long strtoul(const char *nptr, char **endptr, int base) {
     return result;
 }
 
+bool strtol_c(const char *nptr, int base, long *out_value) {
+    if (nptr == NULL || out_value == NULL) {
+        return false;
+    }
+    char *end = NULL;
+    long value = strtol(nptr, &end, base);
+    if (end == nptr || (end != NULL && *end != '\0')) {
+        return false;
+    }
+    *out_value = value;
+    return true;
+}
+
 int abs(int value) {
     return (value < 0) ? -value : value;
 }
@@ -385,4 +425,259 @@ long long int atoll(const char *str) {
     }
 
     return result * sign;
+}
+
+bool path_is_absolute(const char *path) {
+    return path != NULL && path[0] == '/';
+}
+
+bool path_is_root(const char *path) {
+    return path != NULL && path[0] == '/' && path[1] == '\0';
+}
+
+const char *path_basename(const char *path) {
+    if (path == NULL) {
+        return NULL;
+    }
+    const char *end = path + strlen(path);
+    while (end > path && end[-1] == '/') {
+        end--;
+    }
+    if (end == path) {
+        return path;
+    }
+    const char *start = end;
+    while (start > path && start[-1] != '/') {
+        start--;
+    }
+    return start;
+}
+
+size_t path_dirname(const char *path, char *out, size_t out_size) {
+    if (path == NULL || out == NULL || out_size == 0) {
+        return 0;
+    }
+
+    size_t len = strlen(path);
+    while (len > 1 && path[len - 1] == '/') {
+        len--;
+    }
+    if (len == 0) {
+        if (out_size < 2) {
+            return 0;
+        }
+        out[0] = '.';
+        out[1] = '\0';
+        return 1;
+    }
+
+    size_t slash = len;
+    while (slash > 0 && path[slash - 1] != '/') {
+        slash--;
+    }
+
+    if (slash == 0) {
+        if (out_size < 2) {
+            return 0;
+        }
+        out[0] = '.';
+        out[1] = '\0';
+        return 1;
+    }
+
+    while (slash > 1 && path[slash - 1] == '/') {
+        slash--;
+    }
+
+    if (slash >= out_size) {
+        return 0;
+    }
+
+    memcpy(out, path, slash);
+    out[slash] = '\0';
+    return slash;
+}
+
+size_t path_clean(const char *path, char *out, size_t out_size) {
+    if (path == NULL || out == NULL || out_size == 0) {
+        return 0;
+    }
+
+    size_t len = 0;
+    bool is_abs = path_is_absolute(path);
+    size_t component_base[PATH_COMPONENT_LIMIT];
+    bool component_is_up[PATH_COMPONENT_LIMIT];
+    size_t depth = 0;
+
+    if (is_abs) {
+        if (out_size < 2) {
+            return 0;
+        }
+        out[len++] = '/';
+        out[len] = '\0';
+    } else {
+        out[0] = '\0';
+    }
+
+    const char *cursor = path;
+    while (*cursor != '\0') {
+        while (*cursor == '/') {
+            cursor++;
+        }
+        if (*cursor == '\0') {
+            break;
+        }
+
+        const char *segment_start = cursor;
+        while (*cursor != '\0' && *cursor != '/') {
+            cursor++;
+        }
+        size_t segment_len = (size_t) (cursor - segment_start);
+        if (segment_len == 0) {
+            continue;
+        }
+
+        if (segment_len == 1 && segment_start[0] == '.') {
+            continue;
+        }
+
+        if (segment_len == 2 && segment_start[0] == '.' && segment_start[1] == '.') {
+            if (depth > 0 && !component_is_up[depth - 1]) {
+                depth--;
+                len = component_base[depth];
+                out[len] = '\0';
+                if (len == 0 && is_abs && out_size > 1) {
+                    out[len++] = '/';
+                    out[len] = '\0';
+                }
+            } else if (!is_abs) {
+                if (depth >= PATH_COMPONENT_LIMIT) {
+                    return 0;
+                }
+                size_t len_before = len;
+                if (len > 0 && out[len - 1] != '/') {
+                    if (len + 1 >= out_size) {
+                        return 0;
+                    }
+                    out[len++] = '/';
+                }
+                if (len + 2 >= out_size) {
+                    return 0;
+                }
+                out[len++] = '.';
+                out[len++] = '.';
+                out[len] = '\0';
+                component_base[depth] = len_before;
+                component_is_up[depth] = true;
+                depth++;
+            }
+            continue;
+        }
+
+        if (depth >= PATH_COMPONENT_LIMIT) {
+            return 0;
+        }
+
+        size_t len_before = len;
+        if (len > 0 && out[len - 1] != '/') {
+            if (len + 1 >= out_size) {
+                return 0;
+            }
+            out[len++] = '/';
+        }
+        if (len + segment_len >= out_size) {
+            return 0;
+        }
+        memcpy(out + len, segment_start, segment_len);
+        len += segment_len;
+        out[len] = '\0';
+
+        component_base[depth] = len_before;
+        component_is_up[depth] = false;
+        depth++;
+    }
+
+    if (len == 0) {
+        if (is_abs) {
+            if (out_size < 2) {
+                return 0;
+            }
+            out[0] = '/';
+            out[1] = '\0';
+            len = 1;
+        } else {
+            if (out_size < 2) {
+                return 0;
+            }
+            out[0] = '.';
+            out[1] = '\0';
+            len = 1;
+        }
+    }
+
+    return len;
+}
+
+bool path_join(const char *base, const char *segment, char *out, size_t out_size) {
+    if (segment == NULL || out == NULL || out_size == 0) {
+        return false;
+    }
+
+    if (segment[0] == '\0') {
+        if (base == NULL) {
+            return false;
+        }
+        return path_clean(base, out, out_size) > 0;
+    }
+
+    if (path_is_absolute(segment) || base == NULL || base[0] == '\0') {
+        return path_clean(segment, out, out_size) > 0;
+    }
+
+    size_t base_len = strlen(base);
+    size_t seg_len = strlen(segment);
+    size_t needed = base_len + 1 + seg_len + 1;
+
+    char stack_buf[PATH_JOIN_STACK_BYTES];
+    char *scratch = stack_buf;
+#ifdef USERMODE_STDLIB
+    char *heap_buf = NULL;
+#endif
+
+    if (needed > sizeof(stack_buf)) {
+#ifdef USERMODE_STDLIB
+        heap_buf = malloc(needed);
+        if (heap_buf == NULL) {
+            return false;
+        }
+        scratch = heap_buf;
+#else
+        return false;
+#endif
+    }
+
+    size_t cursor = 0;
+    memcpy(scratch, base, base_len);
+    cursor = base_len;
+    if (cursor > 0 && scratch[cursor - 1] == '/') {
+        while (cursor > 1 && scratch[cursor - 1] == '/' && scratch[cursor - 2] == '/') {
+            cursor--;
+        }
+    }
+    if (cursor == 0 || scratch[cursor - 1] != '/') {
+        scratch[cursor++] = '/';
+    }
+    memcpy(scratch + cursor, segment, seg_len);
+    cursor += seg_len;
+    scratch[cursor] = '\0';
+
+    size_t result = path_clean(scratch, out, out_size);
+
+#ifdef USERMODE_STDLIB
+    if (heap_buf != NULL) {
+        free(heap_buf);
+    }
+#endif
+
+    return result > 0;
 }

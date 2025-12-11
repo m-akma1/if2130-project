@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <stddef.h>
+#include <stdbool.h>
 #include "header/stdlib/string.h"
 
 void* memset(void *s, int c, size_t n) {
@@ -221,25 +222,79 @@ char *strstr(const char *haystack, const char *needle) {
 
 static char *saveptr;
 
-char *strtok(char *restrict s, const char *restrict delim) {
-    char *start;
-    if (s == NULL) {
-        s = saveptr;
-    }
-    while (*s != '\0' && strchr(delim, *s) != NULL) {
-        s++;
-    }
-    if (*s == '\0') {
-        saveptr = s;
+char *strtok_r(char *restrict s, const char *restrict delim, char **restrict state) {
+    if (state == NULL) {
         return NULL;
     }
-    start = s;
-    while (*s != '\0' && strchr(delim, *s) == NULL) {
-        s++;
+
+    char *cursor = (s != NULL) ? s : *state;
+    if (cursor == NULL) {
+        return NULL;
     }
-    if (*s != '\0') {
-        *s++ = '\0';
+
+    while (*cursor != '\0' && strchr(delim, *cursor) != NULL) {
+        cursor++;
     }
-    saveptr = s;
-    return start;
+    if (*cursor == '\0') {
+        *state = cursor;
+        return NULL;
+    }
+
+    char *token = cursor;
+    while (*cursor != '\0' && strchr(delim, *cursor) == NULL) {
+        cursor++;
+    }
+    if (*cursor != '\0') {
+        *cursor++ = '\0';
+    }
+
+    *state = cursor;
+    return token;
+}
+
+char *strtok(char *restrict s, const char *restrict delim) {
+    return strtok_r(s, delim, &saveptr);
+}
+
+int isspace(int c) {
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f';
+}
+
+int isdigit(int c) {
+    return c >= '0' && c <= '9';
+}
+
+bool startswith(const char *str, const char *prefix) {
+    if (str == NULL || prefix == NULL) {
+        return false;
+    }
+    while (*prefix) {
+        if (*str++ != *prefix++) {
+            return false;
+        }
+    }
+    return true;
+}
+
+char *strtrim(char *str) {
+    if (str == NULL) {
+        return NULL;
+    }
+
+    char *start = str;
+    while (*start && isspace((unsigned char) *start)) {
+        start++;
+    }
+
+    char *end = start + strlen(start);
+    while (end > start && isspace((unsigned char) *(end - 1))) {
+        end--;
+    }
+    *end = '\0';
+
+    if (start != str) {
+        size_t len = (size_t) (end - start);
+        memmove(str, start, len + 1);
+    }
+    return str;
 }
