@@ -1,170 +1,281 @@
-# TeiOS - Sistem Operasi Sederhana
+# TeiOS – A Minimal x86 Operating System
 
-![Maskot TeiOS](mascot.jpg)
+![TeiOS Mascot](mascot.jpg)
 
-**TeiOS** adalah sistem operasi sederhana berbasis x86 yang dikembangkan sebagai bagian dari Tugas Besar IF2130 - Sistem Operasi ITB 2025/2026. 
+TeiOS is a minimal x86 32-bit Protected Mode operating system developed as part of the IF2130 Operating Systems course at Institut Teknologi Bandung (2025/2026).
 
-## 👥 Anggota Kelompok
+| Table of Contents                             |
+| --------------------------------------------- |
+| [Overview](#overview)                         |
+| [System Requirements](#system-requirements)   |
+| [How to Run](#how-to-run)                     |
+| [Project Structure](#project-structure) |
+| [Implemented Features](#implemented-features) |
+| [Contributors](#contributors)                 |
 
-**Nama Kelompok:** TeiOS
+## Overview
 
-| NIM | Nama |
-|-----|------|
-| 13524082 | Zeki Amani |
-| 13524083 | Dzaki Ahmad Al-Hussainy |
-| 13524084 | Muhammad Kimdaro Amin |
-| 13524099 | Muhammad Akmal |
-
-## 📑 Daftar Isi
-
-- [👥 Anggota Kelompok](#-anggota-kelompok)
-- [📑 Daftar Isi](#-daftar-isi)
-- [🔧 Prasyarat Sistem](#-prasyarat-sistem)
-- [🚀 Cara Menjalankan](#-cara-menjalankan)
-- [✅ Fitur yang Telah Dibuat](#-fitur-yang-telah-dibuat)
+TeiOS is built from scratch using assembly and C with full control over memory, interrupts, hardware drivers, and system-level abstractions. The goal is to provide a hands-on understanding of protected-mode x86 OS development.
 
 
-## 🔧 Prasyarat Sistem
+## System Requirements
 
-Untuk menjalankan TeiOS, Anda memerlukan:
+To build and run TeiOS, the following tools are required:
 
-- **Compiler C**: GCC dengan dukungan target i386
-- **Assembler**: NASM (Netwide Assembler)
-- **Linker**: GNU LD
-- **Emulator**: QEMU (qemu-system-i386)
-- **Build Tools**: GNU Make
-- **ISO Generator**: genisoimage
-- **Sistem Operasi Host**: Linux/WSL/macOS
+* **Assembler:** NASM (Netwide Assembler)
+* **C Compiler:** GCC with i386 target support
+* **Linker:** GNU ld
+* **Emulator:** QEMU (qemu-system-i386)
+* **Build Tools:** GNU Make
+* **ISO Generator:** genisoimage
+* **Debugger (Optional):** GDB
+* **Host OS:** Linux, WSL, or macOS
 
-### Instalasi Dependencies (Ubuntu/Debian)
+### Installing Dependencies (Ubuntu/Debian)
 
 ```bash
 sudo apt update
 sudo apt install gcc nasm ld-dev qemu-system-x86 make genisoimage
 ```
 
-## 🚀 Cara Menjalankan
+## How to Run
 
-### Build dan Run
+### Build and Execute
 
-1. **Clone repository:**
+1. **Clone the repository:**
+
    ```bash
    git clone https://github.com/labsister23/tugas-besar-os-teios.git
    cd tugas-besar-os-teios
    ```
 
-2. **Build sistem operasi:**
+2. **Create disk and insert shell program:**
+
+   ```bash
+   make disk insert-shell
+   ```
+
+3. **Build the operating system:**
+
    ```bash
    make build
    ```
 
-3. **Jalankan dengan QEMU:**
+4. **Run on QEMU:**
+
    ```bash
    make run
    ```
 
-### Perintah Build Tersedia
+### Makefile Commands
 
-- `make build` - Kompilasi kernel dan buat file ISO
-- `make run` - Build dan jalankan OS di QEMU
-- `make clean` - Bersihkan file build
-- `make kernel` - Kompilasi kernel saja
-- `make iso` - Buat file ISO bootable
+* **Storage preparation:**
 
-### Menggunakan VS Code
+  * `make disk`: Creates `storage.bin` (4 MiB capacity)
+  * `make insert-shell`: Inserts the main shell program into the storage
 
-TeiOS sudah dikonfigurasi untuk development menggunakan Visual Studio Code dengan tasks dan debugging support.
+* **Build and execution:**
 
-#### Setup VS Code
+  * `make build`: Compiles the kernel and generates the bootable ISO
+  * `make run`: Builds and runs the OS on QEMU
 
-1. **Install VS Code Extensions:**
-   ```
-   - C/C++ Extension Pack
-   - x86 and x86_64 Assembly (untuk syntax highlighting)
-   ```
+* **Utility:**
 
-2. **Buka project di VS Code:**
+  * `make clean`: Removes build outputs and temporary files
+
+
+### Using VS Code
+
+TeiOS is preconfigured for development using Visual Studio Code, including build tasks and debugging integration.
+
+#### Setup
+
+1. **Install Extensions:**
+
+   * C/C++ Extension Pack
+   * x86 and x86_64 Assembly (syntax highlighting)
+
+2. **Open the project:**
+
    ```bash
    code tugas-besar-os-teios
    ```
 
-#### Build & Run dengan VS Code
+#### Build & Run via VS Code
 
-1. **Build OS:**
-   - Tekan `Ctrl+Shift+P` → ketik "Tasks: Run Task"
-   - Pilih **"Build OS"**
-   - Atau gunakan shortcut `Ctrl+Shift+B`
+1. **Build the OS:**
+
+   * Press `Ctrl+Shift+P` → "Tasks: Run Task" → Select **"Build OS"**
+   * Or use the shortcut `Ctrl+Shift+B`
 
 2. **Launch QEMU:**
-   - Tekan `Ctrl+Shift+P` → ketik "Tasks: Run Task"
-   - Pilih **"Launch QEMU"**
-   - QEMU akan menjalankan OS dengan debugger support
 
-3. **Debug Kernel:**
-   - Tekan `F5` atau pilih **"Run > Start Debugging"**
-   - Pilih configuration **"Kernel"**
-   - Debugger akan terhubung ke QEMU melalui GDB
+   * Press `Ctrl+Shift+P` → "Tasks: Run Task" → Select **"Launch QEMU"**
+
+3. **Debug the Kernel:**
+
+   * Press `F5` or use **Run > Start Debugging**
+   * Select the **"Kernel"** configuration
 
 4. **Stop QEMU:**
-   - Tekan `Ctrl+Shift+P` → ketik "Tasks: Run Task"  
-   - Pilih **"Exit QEMU"**
 
-#### VS Code Features
+   * Press `Ctrl+Shift+P` → "Tasks: Run Task" → Select **"Exit QEMU"**
 
-- **IntelliSense**: Autocomplete untuk C/Assembly code
-- **Error Detection**: Real-time error highlighting
-- **Integrated Terminal**: Build dan run commands
-- **Debug Support**: Breakpoints, variable inspection, step debugging
-- **Task Runner**: Automated build dan launch process
 
 ### QEMU Controls
 
-- **Ctrl+Alt+G** - Lepas mouse dari QEMU
-- **Ctrl+Alt+F** - Toggle fullscreen
-- **Ctrl+Alt+2** - Monitor console
-- **Ctrl+A, X** - Keluar dari QEMU
+* `Ctrl+Alt+G` – Release mouse
+* `Ctrl+Alt+F` – Toggle fullscreen
+* `Ctrl+Alt+2` – Open QEMU monitor console
+* `Ctrl+A, X` – Exit QEMU
 
-## ✅ Fitur yang Telah Dibuat
+## Project Structure
 
-### 🖥️ **Kernel Dasar**
-- **Multiboot Header**: Kernel entry point sesuai Multiboot specification
-- **Kernel Setup Function**: `kernel_setup()` dengan complete initialization
-- **Assembly Entry Point**: `kernel-entrypoint.s` untuk bootstrap
-- **Custom Linker Script**: Memory layout dengan section alignment 4KB
+```
+.
+├── README.md
+├── Makefile
+├── bin
+├── other
+│   └── grub1
+└── src
+    ├── cmos.c
+    ├── context-switch.s
+    ├── disk.c
+    ├── ext2.c
+    ├── external
+    │   └── external-inserter.c
+    ├── filesystem
+    │   └── syscall_bridge.c
+    ├── framebuffer.c
+    ├── gdt.c
+    ├── header
+    │   ├── cmos
+    │   │   └── cmos.h
+    │   ├── cpu
+    │   │   ├── gdt.h
+    │   │   ├── idt.h
+    │   │   ├── interrupt.h
+    │   │   └── portio.h
+    │   ├── driver
+    │   │   ├── disk.h
+    │   │   └── keyboard.h
+    │   ├── filesystem
+    │   │   ├── ext2.h
+    │   │   └── syscall_bridge.h
+    │   ├── paging
+    │   │   ├── kernel-entrypoint.s
+    │   │   ├── paging.c
+    │   │   └── paging.h
+    │   ├── process
+    │   │   ├── process.h
+    │   │   ├── scheduler.h
+    │   │   └── timer.h
+    │   ├── stdlib
+    │   │   └── string.h
+    │   └── text
+    │       └── framebuffer.h
+    ├── idt.c
+    ├── interrupt.c
+    ├── intsetup.s
+    ├── kernel.c
+    ├── kernel-entrypoint.h
+    ├── kernel-entrypoint.s
+    ├── keyboard.c
+    ├── linker.ld
+    ├── menu.lst
+    ├── portio.c
+    ├── process.c
+    ├── scheduler.c
+    ├── stdlib
+    │   └── string.c
+    ├── timer.c
+    └── usermode
+        ├── cmd
+        │   ├── cat.c
+        │   ├── cd.c
+        │   ├── cp.c
+        │   ├── find.c
+        │   ├── grep.c
+        │   ├── help.c
+        │   ├── ls.c
+        │   ├── mkdir.c
+        │   ├── mv.c
+        │   ├── rm.c
+        │   ├── user-shell.c
+        │   └── user-shell.h
+        ├── crt0.s
+        ├── lib
+        │   ├── stdio.c
+        │   ├── stdio.h
+        │   ├── stdlib.c
+        │   ├── stdlib.h
+        │   ├── string.c
+        │   └── string.h
+        ├── shell
+        ├── syscall.c
+        ├── syscall.h
+        ├── time.c
+        ├── time-linker.ld
+        └── user-linker.ld
+```
 
-### 🧠 **Memory Management**
-- **GDT (Global Descriptor Table)**: 
-  - Null descriptor, kernel code segment, kernel data segment
-  - GDTR setup dengan `load_gdt()` function
-- **Basic Memory Layout**: Load address di 0x00100000 (1MB)
+## Implemented Features
 
-### ⚡ **Interrupt System**
-- **IDT (Interrupt Descriptor Table)**: Complete IDT setup dengan 256 entries
-- **PIC Remapping**: Programmable Interrupt Controller configuration
-- **Interrupt Handlers**: Assembly interrupt stubs dan C handlers
-- **IRQ Management**: Interrupt acknowledgment dan masking
+### Kernel Infrastructure
 
-### ⌨️ **Input/Output**
-- **Keyboard Driver**: 
-  - PS/2 keyboard support dengan scancode mapping
-  - Keyboard state management (activate/deactivate)
-  - Complete ASCII translation table
-- **Framebuffer Display**:
-  - VGA text mode 80x25 dengan color support
-  - Character writing, cursor positioning, screen clearing
-  - Foreground dan background color control
-- **Port I/O**: Low-level hardware communication (`in`/`out` functions)
+* Multiboot-compliant kernel entry
+* Kernel setup routine for full initialization
+* Assembly bootstrap entry (`kernel-entrypoint.s`)
+* Custom linker script with 4 KiB section alignment
 
-### 📚 **Standard Library**
-- **String Operations**: `memset()`, `memcpy()`, `memcmp()`, `memmove()`
-- **Memory Management**: Basic memory manipulation functions
-- **Header Structure**: Modular dan organized header files
+### Memory Management
 
-### 🔧 **Development Environment**
-- **Build System**: Makefile dengan cross-compilation ke i386
-- **VS Code Integration**: Tasks, debugging, dan IntelliSense
-- **QEMU Support**: Emulation dengan remote debugging via GDB
-- **Assembly Integration**: NASM support untuk low-level programming
+* Global Descriptor Table (GDT): null, kernel code, kernel data segments
+* GDTR setup using a dedicated loader
+* Physical and basic virtual memory layout at the 1 MiB load address
+
+### Interrupt System
+
+* Full 256-entry Interrupt Descriptor Table (IDT)
+* PIC remapping and initialization
+* Interrupt stubs and C-level handlers
+* IRQ masking and acknowledgment
+
+### Input/Output
+
+* **Keyboard Driver:** PS/2 support, scancode mapping, ASCII translation
+* **Framebuffer Display:** VGA text mode 80×25, color control, cursor handling
+* **Port I/O:** Low-level `in` / `out` instructions
+
+### Standard Library
+
+* Memory helpers: `memset`, `memcpy`, `memcmp`, `memmove`
+* Structured header organization
+
+### Development Tooling
+
+* Makefile-based build system targeting i386
+* VS Code integration (tasks, debugger, IntelliSense)
+* QEMU support with remote debugging
+* NASM assembly support
+
+## Contributors
+
+**Group Name:** TeiOS
+**Class:** K02
+
+| NIM      | Name                    | GitHub                                                             |
+| -------- | ----------------------- | ------------------------------------------------------------------ |
+| 13524082 | Zeki Amani              | [https://github.com/Zekiamani1](https://github.com/Zekiamani1)     |
+| 13524083 | Dzaki Ahmad Al-Hussainy | [https://github.com/HussainDzaki](https://github.com/HussainDzaki) |
+| 13524084 | Muhammad Kimdaro Amin   | [https://github.com/testbored](https://github.com/testbored)       |
+| 13524099 | Muhammad Akmal          | [https://github.com/m-akma1](https://github.com/m-akma1)           |
+
+**IF2130 – Operating Systems**
+**Semester 1, Academic Year 2025/2026**
+**Informatics Engineering – School of Electrical Engineering and Informatics**
+**Institut Teknologi Bandung**
 
 ---
 
@@ -179,4 +290,3 @@ Hachimi wo nameru to
 
 Hachimi hachimi hachimi
 Hachimi wo nameru to
-

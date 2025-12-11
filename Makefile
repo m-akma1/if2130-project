@@ -26,9 +26,9 @@ LFLAGS        = -T $(SOURCE_FOLDER)/linker.ld -melf_i386
 
 all: iso
 
-dev: setup run
+dev: clean setup run
 
-setup: clean disk insert-shell
+setup: disk insert-shell
 
 run: iso
 	# By default we don't enable QEMU's gdb server (which binds TCP port 1234).
