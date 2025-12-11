@@ -187,59 +187,13 @@ void *realloc(void *ptr, size_t size) {
     return new_ptr;
 }
 
-char *strdup(const char *str) {
-    if (str == NULL) {
-        return NULL;
-    }
-    size_t len = strlen(str) + 1;
-    char *dup = malloc(len);
-    if (dup == NULL) {
-        return NULL;
-    }
-    memcpy(dup, str, len);
-    return dup;
-}
-
 // Guard for usermode-specific heap functions
 
 #endif /* USERMODE_STDLIB */
 
-size_t strnlen_s(const char *str, size_t max_len) {
-    if (str == NULL) {
-        return 0;
-    }
-    size_t len = 0;
-    while (len < max_len && str[len] != '\0') {
-        len++;
-    }
-    return len;
-}
-
-bool is_space_char(int c) {
-    return c == ' ' 
-        || c == '\t' 
-        || c == '\n' 
-        || c == '\r' 
-        || c == '\v' 
-        || c == '\f';
-}
-
-int char_to_digit(int c) {
-    if (c >= '0' && c <= '9') {
-        return c - '0';
-    }
-    if (c >= 'a' && c <= 'z') {
-        return 10 + (c - 'a');
-    }
-    if (c >= 'A' && c <= 'Z') {
-        return 10 + (c - 'A');
-    }
-    return -1;
-}
-
 long strtol(const char *nptr, char **endptr, int base) {
     const char *s = nptr;
-    while (*s && is_space_char(*s)) {
+    while (*s && isspace(*s)) {
         s++;
     }
 
@@ -273,11 +227,11 @@ long strtol(const char *nptr, char **endptr, int base) {
 
     const char *digits_start = s;
     long result = 0;
-    int digit = char_to_digit(*s);
+    int digit = todigit(*s);
     while (digit >= 0 && digit < base) {
         result = result * base + digit;
         s++;
-        digit = char_to_digit(*s);
+        digit = todigit(*s);
     }
 
     if (endptr != NULL) {
@@ -289,7 +243,7 @@ long strtol(const char *nptr, char **endptr, int base) {
 
 unsigned long strtoul(const char *nptr, char **endptr, int base) {
     const char *s = nptr;
-    while (*s && is_space_char(*s)) {
+    while (*s && isspace(*s)) {
         s++;
     }
 
@@ -323,11 +277,11 @@ unsigned long strtoul(const char *nptr, char **endptr, int base) {
 
     const char *digits_start = s;
     unsigned long result = 0;
-    int digit = char_to_digit(*s);
+    int digit = todigit(*s);
     while (digit >= 0 && digit < base) {
         result = result * (unsigned long) base + (unsigned long) digit;
         s++;
-        digit = char_to_digit(*s);
+        digit = todigit(*s);
     }
 
     if (endptr != NULL) {
@@ -427,15 +381,15 @@ long long int atoll(const char *str) {
     return result * sign;
 }
 
-bool path_is_absolute(const char *path) {
+bool isabspath(const char *path) {
     return path != NULL && path[0] == '/';
 }
 
-bool path_is_root(const char *path) {
+bool isrootpath(const char *path) {
     return path != NULL && path[0] == '/' && path[1] == '\0';
 }
 
-const char *path_basename(const char *path) {
+const char *basenamepath(const char *path) {
     if (path == NULL) {
         return NULL;
     }
@@ -453,7 +407,7 @@ const char *path_basename(const char *path) {
     return start;
 }
 
-size_t path_dirname(const char *path, char *out, size_t out_size) {
+size_t dirnamepath(const char *path, char *out, size_t out_size) {
     if (path == NULL || out == NULL || out_size == 0) {
         return 0;
     }
@@ -498,13 +452,13 @@ size_t path_dirname(const char *path, char *out, size_t out_size) {
     return slash;
 }
 
-size_t path_clean(const char *path, char *out, size_t out_size) {
+size_t resolvepath(const char *path, char *out, size_t out_size) {
     if (path == NULL || out == NULL || out_size == 0) {
         return 0;
     }
 
     size_t len = 0;
-    bool is_abs = path_is_absolute(path);
+    bool is_abs = isabspath(path);
     size_t component_base[PATH_COMPONENT_LIMIT];
     bool component_is_up[PATH_COMPONENT_LIMIT];
     size_t depth = 0;
@@ -618,7 +572,7 @@ size_t path_clean(const char *path, char *out, size_t out_size) {
     return len;
 }
 
-bool path_join(const char *base, const char *segment, char *out, size_t out_size) {
+bool joinpath(const char *base, const char *segment, char *out, size_t out_size) {
     if (segment == NULL || out == NULL || out_size == 0) {
         return false;
     }
@@ -627,11 +581,11 @@ bool path_join(const char *base, const char *segment, char *out, size_t out_size
         if (base == NULL) {
             return false;
         }
-        return path_clean(base, out, out_size) > 0;
+        return resolvepath(base, out, out_size) > 0;
     }
 
-    if (path_is_absolute(segment) || base == NULL || base[0] == '\0') {
-        return path_clean(segment, out, out_size) > 0;
+    if (isabspath(segment) || base == NULL || base[0] == '\0') {
+        return resolvepath(segment, out, out_size) > 0;
     }
 
     size_t base_len = strlen(base);
@@ -671,7 +625,7 @@ bool path_join(const char *base, const char *segment, char *out, size_t out_size
     cursor += seg_len;
     scratch[cursor] = '\0';
 
-    size_t result = path_clean(scratch, out, out_size);
+    size_t result = resolvepath(scratch, out, out_size);
 
 #ifdef USERMODE_STDLIB
     if (heap_buf != NULL) {

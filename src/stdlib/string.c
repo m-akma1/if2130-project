@@ -3,6 +3,10 @@
 #include <stdbool.h>
 #include "header/stdlib/string.h"
 
+#ifdef USERMODE_STDLIB
+#include "header/stdlib/stdlib.h"
+#endif
+
 void* memset(void *s, int c, size_t n) {
     uint8_t *buf = (uint8_t*) s;
     for (size_t i = 0; i < n; i++)
@@ -154,6 +158,17 @@ size_t strnlen(const char *s, size_t n) {
     return len;
 }
 
+size_t strnlen_s(const char *str, size_t max_len) {
+    if (str == NULL) {
+        return 0;
+    }
+    size_t len = 0;
+    while (len < max_len && str[len] != '\0') {
+        len++;
+    }
+    return len;
+}
+
 char *strpbrk(const char *s, const char *accept) {
     while (*s != '\0') {
         const char *a = accept;
@@ -256,24 +271,29 @@ char *strtok(char *restrict s, const char *restrict delim) {
     return strtok_r(s, delim, &saveptr);
 }
 
-int isspace(int c) {
+bool isspace(int c) {
     return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f';
 }
 
-int isdigit(int c) {
+bool isdigit(int c) {
     return c >= '0' && c <= '9';
 }
 
-bool startswith(const char *str, const char *prefix) {
-    if (str == NULL || prefix == NULL) {
-        return false;
+bool isalpha(int c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+}
+
+int todigit(int c) {
+    if (isdigit(c)) {
+        return c - '0';
     }
-    while (*prefix) {
-        if (*str++ != *prefix++) {
-            return false;
-        }
+    if (c >= 'a' && c <= 'z') {
+        return 10 + (c - 'a');
     }
-    return true;
+    if (c >= 'A' && c <= 'Z') {
+        return 10 + (c - 'A');
+    }
+    return -1;
 }
 
 char *strtrim(char *str) {
@@ -298,3 +318,18 @@ char *strtrim(char *str) {
     }
     return str;
 }
+
+#ifdef USERMODE_STDLIB
+char *strdup(const char *str) {
+    if (str == NULL) {
+        return NULL;
+    }
+    size_t len = strlen(str) + 1;
+    char *dup = malloc(len);
+    if (dup == NULL) {
+        return NULL;
+    }
+    memcpy(dup, str, len);
+    return dup;
+}
+#endif

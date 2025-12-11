@@ -152,6 +152,14 @@ char *strncpy(char *restrict dest, const char *restrict src, size_t n);
 size_t strnlen(const char *s, size_t n);
 
 /**
+ * @brief Safe bounded strlen that tolerates NULL pointers.
+ * @param s        String to inspect (may be NULL).
+ * @param max_len  Maximum characters to check.
+ * @return Number of characters observed before max_len or null terminator.
+ */
+size_t strnlen_s(const char *s, size_t max_len);
+
+/**
  * @brief Locate first occurrence of any accept character.
  *
  * @param s      Input string.
@@ -200,11 +208,59 @@ char *strstr(const char *haystack, const char *needle);
  * @return Pointer to next token or NULL if none remain.
  */
 char *strtok(char *restrict str, const char *restrict delim);
+
+/**
+ * @brief Reentrant version of strtok.
+ *
+ * @param str    String to tokenize (NULL to continue previous tokenization).
+ * @param delim  Delimiter characters.
+ * @param state  Pointer to save state between calls.
+ *
+ * @return Pointer to next token or NULL if none remain.
+ */
 char *strtok_r(char *restrict str, const char *restrict delim, char **restrict state);
 
-int isspace(int c);
-int isdigit(int c);
-bool startswith(const char *str, const char *prefix);
+
+/**
+ * @brief Check if a character is a whitespace character
+ * @param c char
+ * @return true if it's one of the following: ' ', '\t', '\n', '\r', '\v', '\f'
+ */
+bool isspace(int c);
+
+/**
+ * @brief Check if a character is a digit (0-9)
+ * @param c char
+ * @return true if '0' <= c <= '9'
+ */
+bool isdigit(int c);
+
+/**
+ * @brief Check if a character is an alphabetic letter (a-z, A-Z)
+ * @param c char
+ * @return true if 'a' <= c <= 'z' or 'A' <= c <= 'Z'
+ */
+bool isalpha(int c);
+
+/**
+ * @brief Convert a character to its digit value.
+ * @param c char (int)
+ * @return the digit, or -1 if not a valid digit (0-9, a-z , A-Z)
+ */
+int todigit(int c);
+
+/**
+ * @brief Trim leading and trailing whitespace from a string in place.
+ * @param str Input string to trim.
+ * @return Pointer to trimmed string.
+ */
 char *strtrim(char *str);
+
+#ifdef USERMODE_STDLIB
+/**
+ * @brief Duplicate a string using the user-mode heap.
+ */
+char *strdup(const char *str);
+#endif
 
 #endif
