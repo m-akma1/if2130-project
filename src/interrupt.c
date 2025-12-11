@@ -74,6 +74,16 @@ static void syscall(struct InterruptFrame frame) {
                 (uint16_t) frame.cpu.general.edx
             ); 
             break;
+        case SYSCALL_FRAMEBUFFER_GET_CURSOR:
+            if (frame.cpu.general.ebx != 0) {
+                *((uint16_t*) frame.cpu.general.ebx) = get_cursor_position();
+            }
+            break;
+        case SYSCALL_FRAMEBUFFER_SET_CURSOR: {
+                uint16_t pos = (uint16_t) frame.cpu.general.ebx;
+                framebuffer_set_cursor((uint8_t) (pos / 80), (uint8_t) (pos % 80));
+            }
+            break;
         case SYSCALL_KEYBOARD_ACTIVATE: 
             keyboard_state_activate();
             break;
