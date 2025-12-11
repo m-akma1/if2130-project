@@ -105,44 +105,47 @@ void print(char s[]) {
 }
 
 void puts(char *buf,struct FBAttribute *atttribute, uint16_t pos) {
-    if (atttribute->Atcursor) pos=get_cursor_position();
-    int x=get_cursor_x(pos);
-    int y=get_cursor_y(pos);
+    const uint16_t FB_WIDTH = 80;
+    const uint16_t FB_CELLS = 80 * 25;
+
+    uint16_t cursor = atttribute->Atcursor ? get_cursor_position() : pos;
     uint8_t color = (uint8_t)(atttribute->color & 0xFF);
     uint8_t fg = color & 0x0F;
     uint8_t bg = (color >> 4) & 0x0F;
-    for (int i = 0; i < atttribute->len; i++)
-    {
-        if (buf[i]=='\b') {
-            if (x!=0) {
-                x--;
-                framebuffer_write(y,x,0x20,fg,bg);
-            }
-        }
-        else if (buf[i]=='\n') {
-            y++;
-            x=0;
-            // Handle scrolling when reaching bottom of screen
-            if (y >= 25) {
-                framebuffer_scroll_up();
-                y = 24; // Stay on last row
-            }
-        } else if (buf[i]==0) {
+
+    for (int i = 0; i < atttribute->len; i++) {
+        char ch = buf[i];
+        if (ch == 0) {
             break;
-        }else{
-            // Handle line wrapping
-            if (x >= 80) {
-                y++;
-                x = 0;
-                // Handle scrolling when reaching bottom of screen
-                if (y >= 25) {
-                    framebuffer_scroll_up();
-                    y = 24; // Stay on last row
-                }
+        }
+
+        if (ch == '\b') {
+            if (cursor > 0) {
+                cursor--;
+                framebuffer_write(cursor / FB_WIDTH, cursor % FB_WIDTH, 0x20, fg, bg);
             }
-            framebuffer_write(y,x,buf[i],fg,bg);
-            x++;
+            continue;
+        }
+
+        if (ch == '\n') {
+            uint16_t offset = cursor % FB_WIDTH;
+            cursor += (uint16_t)(FB_WIDTH - offset);
+            if (cursor >= FB_CELLS) {
+                framebuffer_scroll_up();
+                cursor -= FB_WIDTH;
+            }
+            continue;
+        }
+
+        framebuffer_write(cursor / FB_WIDTH, cursor % FB_WIDTH, ch, fg, bg);
+        cursor++;
+        if (cursor >= FB_CELLS) {
+            framebuffer_scroll_up();
+            cursor -= FB_WIDTH;
         }
     }
-    if (atttribute->Atcursor) framebuffer_set_cursor(y,x);
+
+    if (atttribute->Atcursor) {
+        framebuffer_set_cursor(cursor / FB_WIDTH, cursor % FB_WIDTH);
+    }
 }
