@@ -1,8 +1,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "syscall.h"
-#include "../header/stdlib/string.h"
-#include "stdio.h"
+#include "lib/string.h"
+#include "lib/stdio.h"
 /**
  * @brief Calendar timestamp mirrored from the kernel's CMOS structure.
  */

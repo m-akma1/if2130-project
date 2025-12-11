@@ -2,13 +2,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "../header/stdlib/string.h"
-#include "../header/stdlib/stdlib.h"
+#include "string.h"
+#include "stdlib.h"
 
 #define PATH_COMPONENT_LIMIT   64U
 #define PATH_JOIN_STACK_BYTES 512U
-
-#ifdef USERMODE_STDLIB
 
 #define HEAP_ALIGNMENT 4U
 #define USER_HEAP_LIMIT ((uintptr_t) 0x00400000)
@@ -187,9 +185,7 @@ void *realloc(void *ptr, size_t size) {
     return new_ptr;
 }
 
-// Guard for usermode-specific heap functions
-
-#endif /* USERMODE_STDLIB */
+// Heap helpers are always available in the dedicated userland stdlib
 
 long strtol(const char *nptr, char **endptr, int base) {
     const char *s = nptr;
@@ -594,20 +590,14 @@ bool joinpath(const char *base, const char *segment, char *out, size_t out_size)
 
     char stack_buf[PATH_JOIN_STACK_BYTES];
     char *scratch = stack_buf;
-#ifdef USERMODE_STDLIB
     char *heap_buf = NULL;
-#endif
 
     if (needed > sizeof(stack_buf)) {
-#ifdef USERMODE_STDLIB
         heap_buf = malloc(needed);
         if (heap_buf == NULL) {
             return false;
         }
         scratch = heap_buf;
-#else
-        return false;
-#endif
     }
 
     size_t cursor = 0;
@@ -627,11 +617,9 @@ bool joinpath(const char *base, const char *segment, char *out, size_t out_size)
 
     size_t result = resolvepath(scratch, out, out_size);
 
-#ifdef USERMODE_STDLIB
     if (heap_buf != NULL) {
         free(heap_buf);
     }
-#endif
 
     return result > 0;
 }

@@ -1,5 +1,5 @@
-#include "../stdio.h"
-#include "../../header/stdlib/string.h"
+#include "../lib/stdio.h"
+#include "../lib/string.h"
 #include "user-shell.h"
 
 static void walk_find(uint32_t inode, const char *prefix, const char *needle, int depth);

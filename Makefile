@@ -10,6 +10,9 @@ ISO_NAME      = OS2025
 DISK_NAME     = storage
 CMD_SRCS     := $(wildcard $(SOURCE_FOLDER)/usermode/cmd/*.c)
 CMD_OBJS     := $(patsubst $(SOURCE_FOLDER)/usermode/cmd/%.c,cmd-%.o,$(CMD_SRCS))
+USERMODE_LIB_DIR  := $(SOURCE_FOLDER)/usermode/lib
+USERMODE_LIB_SRCS := $(wildcard $(USERMODE_LIB_DIR)/*.c)
+USERMODE_LIB_OBJS := $(patsubst $(USERMODE_LIB_DIR)/%.c,lib-%.o,$(USERMODE_LIB_SRCS))
 
 # Flags
 WARNING_CFLAG = -Wall -Wextra -Werror
@@ -72,21 +75,22 @@ inserter: | $(OUTPUT_FOLDER)
 
 user-shell: | $(OUTPUT_FOLDER)
 	@$(ASM) $(AFLAGS) $(SOURCE_FOLDER)/usermode/crt0.s -o crt0.o
-	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/usermode/user-shell.c -o user-shell.o
 	@for file in $(CMD_SRCS); do \
 		name=$$(basename $$file .c); \
 		obj=cmd-$$name.o; \
 		$(CC)  $(CFLAGS) -fno-pie $$file -o $$obj; \
 	done
-	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/stdlib/string.c -o string.o
-	@$(CC)  $(CFLAGS) -fno-pie -DUSERMODE_STDLIB $(SOURCE_FOLDER)/stdlib/stdlib.c -o stdlib.o
-	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/usermode/stdio.c -o stdio.o
+	@for file in $(USERMODE_LIB_SRCS); do \
+		name=$$(basename $$file .c); \
+		obj=lib-$$name.o; \
+		$(CC)  $(CFLAGS) -fno-pie $$file -o $$obj; \
+	done
 	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/usermode/syscall.c -o syscall.o
 	@$(LIN) -T $(SOURCE_FOLDER)/usermode/user-linker.ld -melf_i386 --oformat=binary \
-		crt0.o user-shell.o $(CMD_OBJS) string.o stdlib.o stdio.o syscall.o -o $(OUTPUT_FOLDER)/shell
+		crt0.o $(CMD_OBJS) $(USERMODE_LIB_OBJS) syscall.o -o $(OUTPUT_FOLDER)/shell
 	@echo Linking object shell object files and generate flat binary...
 	@$(LIN) -T $(SOURCE_FOLDER)/usermode/user-linker.ld -melf_i386 --oformat=elf32-i386 \
-		crt0.o user-shell.o $(CMD_OBJS) string.o stdlib.o stdio.o syscall.o -o $(OUTPUT_FOLDER)/shell_elf
+		crt0.o $(CMD_OBJS) $(USERMODE_LIB_OBJS) syscall.o -o $(OUTPUT_FOLDER)/shell_elf
 	@echo Linking object shell object files and generate ELF32 for debugging...
 	@size --target=binary $(OUTPUT_FOLDER)/shell
 	@rm -f *.o
@@ -94,15 +98,17 @@ user-shell: | $(OUTPUT_FOLDER)
 time:
 	@$(ASM) $(AFLAGS) $(SOURCE_FOLDER)/usermode/crt0.s -o crt0.o
 	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/usermode/time.c -o time.o
-	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/stdlib/string.c -o string.o
-	@$(CC)  $(CFLAGS) -fno-pie -DUSERMODE_STDLIB $(SOURCE_FOLDER)/stdlib/stdlib.c -o stdlib.o
-	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/usermode/stdio.c -o stdio.o
+	@for file in $(USERMODE_LIB_SRCS); do \
+		name=$$(basename $$file .c); \
+		obj=lib-$$name.o; \
+		$(CC)  $(CFLAGS) -fno-pie $$file -o $$obj; \
+	done
 	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/usermode/syscall.c -o syscall.o
 	@$(LIN) -T $(SOURCE_FOLDER)/usermode/time-linker.ld -melf_i386 --oformat=binary \
-		crt0.o time.o string.o stdlib.o stdio.o syscall.o -o $(OUTPUT_FOLDER)/time
+		crt0.o time.o $(USERMODE_LIB_OBJS) syscall.o -o $(OUTPUT_FOLDER)/time
 	@echo Linking object time object files and generate flat binary...
 	@$(LIN) -T $(SOURCE_FOLDER)/usermode/time-linker.ld -melf_i386 --oformat=elf32-i386 \
-		crt0.o time.o string.o stdlib.o stdio.o syscall.o -o $(OUTPUT_FOLDER)/time_elf
+		crt0.o time.o $(USERMODE_LIB_OBJS) syscall.o -o $(OUTPUT_FOLDER)/time_elf
 	@echo Linking object time object files and generate ELF32 for debugging...
 	@size --target=binary $(OUTPUT_FOLDER)/time
 	@rm -f *.o

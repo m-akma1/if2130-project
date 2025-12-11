@@ -1,5 +1,5 @@
-#include "../stdio.h"
-#include "../../header/stdlib/string.h"
+#include "../lib/stdio.h"
+#include "../lib/string.h"
 #include "user-shell.h"
 
 static uint8_t s_file_buffer[FILE_BUFFER_SIZE];

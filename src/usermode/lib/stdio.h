@@ -1,10 +1,6 @@
 #ifndef USERMODE_STDIO_H
 #define USERMODE_STDIO_H
 
-#ifndef USERMODE_STDLIB
-#define USERMODE_STDLIB 1
-#endif
-
 #include <stdint.h>
 #include <stddef.h>
 #include <stdarg.h>

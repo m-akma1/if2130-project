@@ -1,12 +1,12 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#include "stdio.h"
-#include "syscall.h"
-#include "../header/driver/disk.h"
-#include "../header/stdlib/string.h"
-#include "../header/stdlib/stdlib.h"
-#include "cmd/user-shell.h"
+#include "../../header/driver/disk.h"
+#include "../syscall.h"
+#include "../lib/stdio.h"
+#include "../lib/string.h"
+#include "../lib/stdlib.h"
+#include "user-shell.h"
 
 // Helpers ------------------------------------------------
 

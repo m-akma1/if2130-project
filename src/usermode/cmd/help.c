@@ -1,4 +1,4 @@
-#include "../stdio.h"
+#include "../lib/stdio.h"
 #include "user-shell.h"
 
 void cmd_help(struct ShellContext *ctx, int argc, char **argv) {

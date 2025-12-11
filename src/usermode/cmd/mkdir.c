@@ -1,5 +1,5 @@
-#include "../stdio.h"
-#include "../../header/stdlib/string.h"
+#include "../lib/stdio.h"
+#include "../lib/string.h"
 #include "user-shell.h"
 
 void cmd_mkdir(struct ShellContext *ctx, int argc, char **argv) {

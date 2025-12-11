@@ -4,9 +4,6 @@
 #include <stddef.h>
 #include <stdbool.h>
 
-#ifdef USERMODE_STDLIB
-// Guard for usermode-specific heap functions
-
 /**
  * @brief Allocate memory from the user heap.
  * @param size Number of bytes to allocate.
@@ -35,8 +32,6 @@ void *calloc(size_t count, size_t size);
  * @return Pointer to resized block or NULL on failure.
  */
 void *realloc(void *ptr, size_t size);
-
-#endif
 
 /**
  * @brief Convert a decimal ASCII string to an integer.

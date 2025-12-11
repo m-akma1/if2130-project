@@ -3,11 +3,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "../header/stdlib/string.h"
-#include "../header/cpu/interrupt.h"
-#include "syscall.h"
+#include "../../header/cpu/interrupt.h"
+#include "../syscall.h"
 #include "stdio.h"
-#include "../header/stdlib/stdlib.h"
+#include "stdlib.h"
+#include "string.h"
 
 #define STDIO_DEFAULT_COLOR 0x7B
 #define STDIO_EOF          (-1)
