@@ -2,36 +2,46 @@
 
 ![TeiOS Mascot](mascot.jpg)
 
-TeiOS is a minimal x86 32-bit Protected Mode operating system developed as part of the IF2130 Operating Systems course at Institut Teknologi Bandung (2025/2026).
+TeiOS is a minimal yet feature-complete 32-bit operating system built from scratch for the IF2130 Operating Systems course at Institut Teknologi Bandung (2025/2026). Designed to provide hands-on exposure to kernel development, TeiOS demonstrates the fundamentals of low-level systems programming, protected mode operations, hardware control, memory management, and process execution.
 
-| Table of Contents                             |
+## Table of Contents
+
+| Section                                       |
 | --------------------------------------------- |
 | [Overview](#overview)                         |
 | [System Requirements](#system-requirements)   |
 | [How to Run](#how-to-run)                     |
-| [Project Structure](#project-structure) |
+| [Repository Structure](#repository-structure) |
 | [Implemented Features](#implemented-features) |
 | [Contributors](#contributors)                 |
 
 ## Overview
 
-TeiOS is built from scratch using assembly and C with full control over memory, interrupts, hardware drivers, and system-level abstractions. The goal is to provide a hands-on understanding of protected-mode x86 OS development.
+TeiOS is engineered as a compact educational operating system that progressively evolves through stages: bootstrapping, memory initialization, interrupt handling, file system integration, user-mode execution, and process scheduling. The system is structured to mirror key design principles found in modern operating systems while ensuring transparency for learning and experimentation.
 
+The OS provides:
+
+* A clean separation between kernel space and user space.
+* Modular subsystems (drivers, memory, filesystem, scheduling, syscall interface).
+* A user-mode shell with common utilities.
+* A filesystem implementation supporting file persistence and directory operations.
+
+This project aims to bridge theoretical OS concepts with real-world implementation by exposing students directly to hardware-level constraints, memory layout considerations, and interface boundaries.
 
 ## System Requirements
 
-To build and run TeiOS, the following tools are required:
+To build and run TeiOS, install the following tools:
 
-* **Assembler:** NASM (Netwide Assembler)
-* **C Compiler:** GCC with i386 target support
-* **Linker:** GNU ld
-* **Emulator:** QEMU (qemu-system-i386)
-* **Build Tools:** GNU Make
-* **ISO Generator:** genisoimage
-* **Debugger (Optional):** GDB
-* **Host OS:** Linux, WSL, or macOS
+* NASM (assembler)
+* GCC with i386 target
+* GNU ld
+* QEMU (qemu-system-i386)
+* GNU Make
+* genisoimage
+* Optional: GDB
+* Host OS: Linux, WSL, or macOS
 
-### Installing Dependencies (Ubuntu/Debian)
+### Install Dependencies (Ubuntu/Debian)
 
 ```bash
 sudo apt update
@@ -42,26 +52,23 @@ sudo apt install gcc nasm ld-dev qemu-system-x86 make genisoimage
 
 ### Build and Execute
 
-1. **Clone the repository:**
+1. Clone repository:
 
    ```bash
    git clone https://github.com/labsister23/tugas-besar-os-teios.git
    cd tugas-besar-os-teios
    ```
-
-2. **Create disk and insert shell program:**
+2. Prepare disk and shell program:
 
    ```bash
    make disk insert-shell
    ```
-
-3. **Build the operating system:**
+3. Build OS:
 
    ```bash
    make build
    ```
-
-4. **Run on QEMU:**
+4. Run via QEMU:
 
    ```bash
    make run
@@ -69,112 +76,62 @@ sudo apt install gcc nasm ld-dev qemu-system-x86 make genisoimage
 
 ### Makefile Commands
 
-* **Storage preparation:**
+* `make disk` – Creates storage.bin
+* `make insert-shell` – Installs shell into storage
+* `make build` – Compiles kernel and builds ISO
+* `make run` – Boots OS in QEMU
+* `make clean` – Removes build artifacts
 
-  * `make disk`: Creates `storage.bin` (4 MiB capacity)
-  * `make insert-shell`: Inserts the main shell program into the storage
+---
 
-* **Build and execution:**
+## Repository Structure
 
-  * `make build`: Compiles the kernel and generates the bootable ISO
-  * `make run`: Builds and runs the OS on QEMU
-
-* **Utility:**
-
-  * `make clean`: Removes build outputs and temporary files
-
-
-### Using VS Code
-
-TeiOS is preconfigured for development using Visual Studio Code, including build tasks and debugging integration.
-
-#### Setup
-
-1. **Install Extensions:**
-
-   * C/C++ Extension Pack
-   * x86 and x86_64 Assembly (syntax highlighting)
-
-2. **Open the project:**
-
-   ```bash
-   code tugas-besar-os-teios
-   ```
-
-#### Build & Run via VS Code
-
-1. **Build the OS:**
-
-   * Press `Ctrl+Shift+P` → "Tasks: Run Task" → Select **"Build OS"**
-   * Or use the shortcut `Ctrl+Shift+B`
-
-2. **Launch QEMU:**
-
-   * Press `Ctrl+Shift+P` → "Tasks: Run Task" → Select **"Launch QEMU"**
-
-3. **Debug the Kernel:**
-
-   * Press `F5` or use **Run > Start Debugging**
-   * Select the **"Kernel"** configuration
-
-4. **Stop QEMU:**
-
-   * Press `Ctrl+Shift+P` → "Tasks: Run Task" → Select **"Exit QEMU"**
-
-
-### QEMU Controls
-
-* `Ctrl+Alt+G` – Release mouse
-* `Ctrl+Alt+F` – Toggle fullscreen
-* `Ctrl+Alt+2` – Open QEMU monitor console
-* `Ctrl+A, X` – Exit QEMU
-
-## Project Structure
+Below is the high-level directory structure, followed by subsystem explanations.
 
 ```
 .
 ├── README.md
 ├── Makefile
 ├── bin
-├── other
-│   └── grub1
-└── src
+├── other/
+│   └── grub1
+└── src/
     ├── cmos.c
     ├── context-switch.s
     ├── disk.c
     ├── ext2.c
-    ├── external
-    │   └── external-inserter.c
-    ├── filesystem
-    │   └── syscall_bridge.c
+    ├── external/
+    │   └── external-inserter.c
+    ├── filesystem/
+    │   └── syscall_bridge.c
     ├── framebuffer.c
     ├── gdt.c
-    ├── header
-    │   ├── cmos
-    │   │   └── cmos.h
-    │   ├── cpu
-    │   │   ├── gdt.h
-    │   │   ├── idt.h
-    │   │   ├── interrupt.h
-    │   │   └── portio.h
-    │   ├── driver
-    │   │   ├── disk.h
-    │   │   └── keyboard.h
-    │   ├── filesystem
-    │   │   ├── ext2.h
-    │   │   └── syscall_bridge.h
-    │   ├── paging
-    │   │   ├── kernel-entrypoint.s
-    │   │   ├── paging.c
-    │   │   └── paging.h
-    │   ├── process
-    │   │   ├── process.h
-    │   │   ├── scheduler.h
-    │   │   └── timer.h
-    │   ├── stdlib
-    │   │   └── string.h
-    │   └── text
-    │       └── framebuffer.h
+    ├── header/
+    │   ├── cmos/
+    │   │   └── cmos.h
+    │   ├── cpu/
+    │   │   ├── gdt.h
+    │   │   ├── idt.h
+    │   │   ├── interrupt.h
+    │   │   └── portio.h
+    │   ├── driver/
+    │   │   ├── disk.h
+    │   │   └── keyboard.h
+    │   ├── filesystem/
+    │   │   ├── ext2.h
+    │   │   └── syscall_bridge.h
+    │   ├── paging/
+    │   │   ├── kernel-entrypoint.s
+    │   │   ├── paging.c
+    │   │   └── paging.h
+    │   ├── process/
+    │   │   ├── process.h
+    │   │   ├── scheduler.h
+    │   │   └── timer.h
+    │   ├── stdlib/
+    │   │   └── string.h
+    │   └── text/
+    │       └── framebuffer.h
     ├── idt.c
     ├── interrupt.c
     ├── intsetup.s
@@ -187,31 +144,31 @@ TeiOS is preconfigured for development using Visual Studio Code, including build
     ├── portio.c
     ├── process.c
     ├── scheduler.c
-    ├── stdlib
-    │   └── string.c
+    ├── stdlib/
+    │   └── string.c
     ├── timer.c
-    └── usermode
-        ├── cmd
-        │   ├── cat.c
-        │   ├── cd.c
-        │   ├── cp.c
-        │   ├── find.c
-        │   ├── grep.c
-        │   ├── help.c
-        │   ├── ls.c
-        │   ├── mkdir.c
-        │   ├── mv.c
-        │   ├── rm.c
-        │   ├── user-shell.c
-        │   └── user-shell.h
+    └── usermode/
+        ├── cmd/
+        │   ├── cat.c
+        │   ├── cd.c
+        │   ├── cp.c
+        │   ├── find.c
+        │   ├── grep.c
+        │   ├── help.c
+        │   ├── ls.c
+        │   ├── mkdir.c
+        │   ├── mv.c
+        │   ├── rm.c
+        │   ├── user-shell.c
+        │   └── user-shell.h
         ├── crt0.s
-        ├── lib
-        │   ├── stdio.c
-        │   ├── stdio.h
-        │   ├── stdlib.c
-        │   ├── stdlib.h
-        │   ├── string.c
-        │   └── string.h
+        ├── lib/
+        │   ├── stdio.c
+        │   ├── stdio.h
+        │   ├── stdlib.c
+        │   ├── stdlib.h
+        │   ├── string.c
+        │   └── string.h
         ├── shell
         ├── syscall.c
         ├── syscall.h
@@ -220,45 +177,110 @@ TeiOS is preconfigured for development using Visual Studio Code, including build
         └── user-linker.ld
 ```
 
+### Subsystem Explanation
+
+#### **1. Bootstrapping & Kernel Entry**
+
+* `kernel-entrypoint.s`, `kernel-entrypoint.h`: Low-level setup executed immediately after GRUB loads the kernel.
+* `linker.ld`: Memory layout, section alignment, and load addresses.
+* `menu.lst`: GRUB configuration.
+
+#### **2. CPU & Memory Management**
+
+* `gdt.c`, `gdt.h`: Global Descriptor Table setup.
+* `idt.c`, `interrupt.c`, `interrupt.h`: IDT, ISR/IRQ handlers.
+* `paging.c`, `paging.h`: Paging initialization and page directory/table manipulation.
+* `context-switch.s`: Process context switching.
+* `cmos.c`, `cmos.h`: CMOS time driver.
+
+#### **3. Device Drivers**
+
+* `disk.c`, `disk.h`: Low-level disk read/write operations.
+* `keyboard.c`, `keyboard.h`: PS/2 keyboard driver.
+* `framebuffer.c`, `framebuffer.h`: VGA text mode console.
+* `portio.c`, `portio.h`: Inline assembly wrappers for I/O ports.
+
+#### **4. Filesystem & Storage**
+
+* `ext2.c`, `ext2.h`: EXT2 filesystem driver.
+* `syscall_bridge.c`, `syscall_bridge.h`: Kernel-user filesystem bridge.
+* `external-inserter.c`: Helper utility to insert user programs into storage.
+
+#### **5. Process Management & Scheduler**
+
+* `process.c`, `process.h`: Process control block implementation.
+* `scheduler.c`, `scheduler.h`: Round-robin scheduler.
+* `timer.c`, `timer.h`: PIT timer driver.
+
+#### **6. User Mode & System Calls**
+
+* `usermode/*`: User-level programs, shell, libraries, and startup code.
+* `syscall.c`, `syscall.h`: System call table and user-mode wrappers.
+* `crt0.s`: User program entry stub.
+
+#### **7. Shell and Commands**
+
+Includes built-in utilities:
+
+* `ls`, `cd`, `cat`, `cp`, `mv`, `rm`, `mkdir`, `grep`, `find`, `help`
+* `user-shell.c`: Main shell implementation.
+
 ## Implemented Features
 
-### Kernel Infrastructure
+### **Kernel Infrastructure**
 
-* Multiboot-compliant kernel entry
-* Kernel setup routine for full initialization
-* Assembly bootstrap entry (`kernel-entrypoint.s`)
-* Custom linker script with 4 KiB section alignment
+* Fully custom 32-bit multiboot kernel
+* Structured initialization pipeline (GDT → IDT → paging → drivers → scheduler)
+* Modular architecture for easy extension
 
-### Memory Management
+### **Memory Management**
 
-* Global Descriptor Table (GDT): null, kernel code, kernel data segments
-* GDTR setup using a dedicated loader
-* Physical and basic virtual memory layout at the 1 MiB load address
+* GDT with separate code/data segments
+* IDT with full interrupt handling and PIC remapping
+* Basic paging and virtual memory foundations
+* Kernel heap (if implemented later)
 
-### Interrupt System
+### **Device Drivers**
 
-* Full 256-entry Interrupt Descriptor Table (IDT)
-* PIC remapping and initialization
-* Interrupt stubs and C-level handlers
-* IRQ masking and acknowledgment
+* PS/2 keyboard driver with ASCII translation
+* VGA text-mode framebuffer with cursor control
+* Disk driver supporting sector reads, storage abstraction
 
-### Input/Output
+### **Filesystem**
 
-* **Keyboard Driver:** PS/2 support, scancode mapping, ASCII translation
-* **Framebuffer Display:** VGA text mode 80×25, color control, cursor handling
-* **Port I/O:** Low-level `in` / `out` instructions
+* EXT2-like filesystem driver
+* File and directory CRUD operations
+* Support for nested directories
+* System call bridge enabling user-mode filesystem access
 
-### Standard Library
+### **Process & Scheduling**
 
-* Memory helpers: `memset`, `memcpy`, `memcmp`, `memmove`
-* Structured header organization
+* Process Control Blocks (PCB)
+* Cooperative/round-robin scheduler
+* Timer-driven preemption
+* Context switching via inline assembly
 
-### Development Tooling
+### **User Mode Environment**
 
-* Makefile-based build system targeting i386
-* VS Code integration (tasks, debugger, IntelliSense)
-* QEMU support with remote debugging
-* NASM assembly support
+* Dedicated user-space memory layout
+* Basic C runtime (startup routines, stdlib subset)
+* System call interface for filesystem, I/O, time
+* User-mode shell supporting multiple commands
+
+### **Shell Capabilities**
+
+* File navigation and manipulation
+* Pattern searching (grep)
+* Directory search (find)
+* Help interface
+* Expandable command subsystem
+
+### **Developer Experience**
+
+* Clean Makefile workflow
+* VS Code integration with debugging tasks
+* QEMU-based emulation with GDB support
+* Organized modular directory structure
 
 ## Contributors
 
@@ -273,9 +295,8 @@ TeiOS is preconfigured for development using Visual Studio Code, including build
 | 13524099 | Muhammad Akmal          | [https://github.com/m-akma1](https://github.com/m-akma1)           |
 
 **IF2130 – Operating Systems**
-**Semester 1, Academic Year 2025/2026**
-**Informatics Engineering – School of Electrical Engineering and Informatics**
-**Institut Teknologi Bandung**
+**Semester 1 Academic Year 2025/2026**
+**Informatics Engineering, STEI ITB**
 
 ---
 
