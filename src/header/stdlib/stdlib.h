@@ -2,6 +2,10 @@
 #define _STDLIB_H
 
 #include <stddef.h>
+#include <stdbool.h>
+
+#ifdef USERMODE_STDLIB
+// Guard for usermode-specific heap functions
 
 /**
  * @brief Allocate memory from the user heap.
@@ -31,6 +35,8 @@ void *calloc(size_t count, size_t size);
  * @return Pointer to resized block or NULL on failure.
  */
 void *realloc(void *ptr, size_t size);
+
+#endif
 
 /**
  * @brief Check if a character is a whitespace character

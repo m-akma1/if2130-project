@@ -72,7 +72,7 @@ user-shell: | $(OUTPUT_FOLDER)
 	@$(ASM) $(AFLAGS) $(SOURCE_FOLDER)/usermode/crt0.s -o crt0.o
 	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/usermode/user-shell.c -o user-shell.o
 	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/stdlib/string.c -o string.o
-	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/stdlib/stdlib.c -o stdlib.o
+	@$(CC)  $(CFLAGS) -fno-pie -DUSERMODE_STDLIB $(SOURCE_FOLDER)/stdlib/stdlib.c -o stdlib.o
 	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/usermode/stdio.c -o stdio.o
 	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/usermode/syscall.c -o syscall.o
 	@$(LIN) -T $(SOURCE_FOLDER)/usermode/user-linker.ld -melf_i386 --oformat=binary \

@@ -5,6 +5,8 @@
 #include "../header/stdlib/string.h"
 #include "../header/stdlib/stdlib.h"
 
+#ifdef USERMODE_STDLIB
+
 #define HEAP_ALIGNMENT 4U
 #define USER_HEAP_LIMIT ((uintptr_t) 0x00400000)
 
@@ -181,6 +183,10 @@ void *realloc(void *ptr, size_t size) {
     free(ptr);
     return new_ptr;
 }
+
+// Guard for usermode-specific heap functions
+
+#endif /* USERMODE_STDLIB */
 
 bool is_space_char(int c) {
     return c == ' ' 
