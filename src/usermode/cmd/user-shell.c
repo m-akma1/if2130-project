@@ -19,7 +19,28 @@
 static void shell_init(struct ShellContext *ctx) {
     ctx->cwd_inode = ROOT_INODE;
     shell_path_reset(ctx);
-    printf("Welcome to shell\n");
+    printf("\n");
+    printf(" __          __  _                          \n");
+    printf(" \\ \\        / / | |                         \n");
+    printf("  \\ \\  /\\  / /__| | ___ ___  _ __ ___   ___ \n");
+    printf("   \\ \\/  \\/ / _ \\ |/ __/ _ \\| '_ ` _ \\ / _ \n");
+    printf("    \\  /\\  /  __/ | (_| (_) | | | | | |  __/\n");
+    printf("     \\/  \\/ \\___|_|\\___\\___/|_| |_|_|_|\\___|\n");
+    printf(" __         ________   _  ____    _____\n");
+    printf(" | |        |__   __| (_)/ __ \\ / ____|     \n");
+    printf(" | |_ ___      | | ___ _| |  | | (___       \n");
+    printf(" | __/ _ \\     | |/ _ \\ | |  | |\\___ \\      \n");
+    printf(" | || (_) |    | |  __/ | |__| |____) |     \n");
+    printf("  \\__\\___/     |_|\\___|_|\\____/|_____/      \n");
+    printf("      _  \n");
+    printf("  _  \\ \\                                    \n");
+    printf(" (_)  | |                                   \n");
+    printf("      | |                                   \n");
+    printf("  _   | |                                   \n");
+    printf(" (_)  | |                                   \n");
+    printf("     /_/                                    \n");
+    printf("                                            \n");
+    printf("\n");
 }
 
 /**

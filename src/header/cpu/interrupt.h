@@ -78,6 +78,8 @@ enum SyscallNumber {
     SYSCALL_FS_OPEN            = 12,
     SYSCALL_FS_CLOSE           = 13,
     SYSCALL_RTC_READ           = 14,
+    SYSCALL_FRAMEBUFFER_GET_CURSOR = 15,
+    SYSCALL_FRAMEBUFFER_SET_CURSOR = 16,
 };
 
 

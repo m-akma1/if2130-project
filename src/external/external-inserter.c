@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "../header/filesystem/ext2.h"
 #include "../header/driver/disk.h"
@@ -33,37 +34,59 @@ void write_blocks(const void *ptr, uint32_t logical_block_address, uint8_t block
 }
 
 int main(int argc, char *argv[]) {
-    if (argc < 4) {
-        fprintf(stderr, "inserter: ./inserter <file to insert> <parent cluster index> <storage>\n");
+    int argi = 1;
+    if (argc >= 2 && strcmp(argv[1], "-f") == 0) {
+        is_replace = true;
+        argi++;
+    }
+
+    if (argc - argi < 3) {
+        fprintf(stderr, "Usage: inserter [-f] <file> <parent_inode> <storage.bin>\n");
+        fprintf(stderr, "  -f : replace if the entry already exists\n");
         exit(1);
     }
+
+    const char *target_path = argv[argi];
+    const char *parent_str  = argv[argi + 1];
+    const char *storage_path = argv[argi + 2];
 
     // Read storage into memory, requiring 4 MB memory
     image_storage = malloc(4*1024*1024);
     file_buffer   = malloc(4*1024*1024);
     read_buffer   = malloc(4*1024*1024);
-    FILE *fptr    = fopen(argv[3], "r");
-    fread(image_storage, 4*1024*1024, 1, fptr);
-    fclose(fptr);
-
-    // Read target file, assuming file is less than 4 MiB
-    FILE *fptr_target = fopen(argv[1], "r");
-    size_t filesize   = 0;
-    if (fptr_target == NULL)
-        filesize = 0;
-    else {
-        fread(file_buffer, 4*1024*1024, 1, fptr_target);
-        fseek(fptr_target, 0, SEEK_END);
-        filesize = ftell(fptr_target);
-        fclose(fptr_target);
+    if (image_storage == NULL || file_buffer == NULL || read_buffer == NULL) {
+        fprintf(stderr, "inserter: out of host memory\n");
+        exit(1);
     }
 
-    printf("Filename : %s\n",  argv[1]);
+    FILE *fptr = fopen(storage_path, "rb+");
+    if (fptr == NULL) {
+        fprintf(stderr, "inserter: failed to open storage '%s'\n", storage_path);
+        exit(1);
+    }
+    size_t read_count = fread(image_storage, 4*1024*1024, 1, fptr);
+    if (read_count != 1) {
+        fprintf(stderr, "inserter: failed to read storage (expected 4MiB)\n");
+        fclose(fptr);
+        exit(1);
+    }
+
+    // Read target file, assuming file is less than 4 MiB
+    FILE *fptr_target = fopen(target_path, "rb");
+    if (fptr_target == NULL) {
+        fprintf(stderr, "inserter: cannot open input file '%s'\n", target_path);
+        fclose(fptr);
+        exit(1);
+    }
+    size_t filesize = fread(file_buffer, 1, 4*1024*1024, fptr_target);
+    fclose(fptr_target);
+
+    printf("Filename : %s\n",  target_path);
     printf("Filesize : %ld bytes\n", filesize);
-    int filename_length=strlen(argv[1]);
+    int filename_length = strlen(target_path);
     // EXT2 operations
     initialize_filesystem_ext2();
-    char *name = argv[1];
+    char *name = (char *) target_path;
     struct EXT2DriverRequest request;
     struct EXT2DriverRequest reqread;
     printf("Filename       : %s\n", name);
@@ -74,8 +97,8 @@ int main(int argc, char *argv[]) {
     request.name = name;
     request.name_len = filename_length;
     request.is_directory = false;
-    sscanf(argv[2], "%u", &request.parent_inode);
-    sscanf(argv[1], "%s", request.name);
+    sscanf(parent_str, "%u", &request.parent_inode);
+    sscanf(target_path, "%s", request.name);
 
     reqread = request;
     reqread.buf = read_buffer;
@@ -114,7 +137,7 @@ int main(int argc, char *argv[]) {
         puts("Error: Unknown error");
 
     // Write image in memory into original, overwrite them
-    fptr = fopen(argv[3], "w");
+    fseek(fptr, 0, SEEK_SET);
     fwrite(image_storage, 4 * 1024 * 1024, 1, fptr);
     fclose(fptr);
 
