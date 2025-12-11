@@ -2,7 +2,7 @@
 
 ![TeiOS Mascot](mascot.jpg)
 
-TeiOS is a minimal yet feature-complete 32-bit operating system built from scratch for the IF2130 Operating Systems course at Institut Teknologi Bandung (2025/2026). Designed to provide hands-on exposure to kernel development, TeiOS demonstrates the fundamentals of low-level systems programming, protected mode operations, hardware control, memory management, and process execution.
+TeiOS is a minimal yet feature-complete x86 32-bit Protected Mode Operating System built from scratch for the IF2130 Operating Systems course at Institut Teknologi Bandung (2025/2026). Designed to provide hands-on exposure to kernel development, TeiOS demonstrates the fundamentals of low-level systems programming, protected mode operations, hardware control, memory management, and process execution.
 
 ## Table of Contents
 
@@ -294,13 +294,14 @@ Includes built-in utilities:
 | 13524084 | Muhammad Kimdaro Amin   | [https://github.com/testbored](https://github.com/testbored)       |
 | 13524099 | Muhammad Akmal          | [https://github.com/m-akma1](https://github.com/m-akma1)           |
 
-**IF2130 – Operating Systems**
-**Semester 1 Academic Year 2025/2026**
-**Informatics Engineering, STEI ITB**
+**IF2130 - Operating Systems**  
+**Semester 1 Academic Year 2025/2026**  
+**Informatics Engineering, STEI ITB**  
 
 ---
 
-![hachimi](hachimi.gif)
+![hachimi](hachimi.gif)  
+
 Hachimi hachimi hachimi
 Hachimi wo nameru to
 Ashiga ashiga ashiga
