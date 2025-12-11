@@ -15,6 +15,21 @@
 #define KERNEL_RESERVED_PAGE_FRAME_COUNT 4
 #define KERNEL_VIRTUAL_ADDRESS_BASE      0xC0000000
 
+/**
+ * @brief Virtual base address used when loading the first 4 MiB user page.
+ */
+#define USER_CODE_VIRTUAL_BASE       ((uint8_t*) 0x00000000)
+
+/**
+ * @brief Virtual base reserved for the dedicated 4 MiB user stack page.
+ */
+#define USER_STACK_VIRTUAL_BASE      ((uint8_t*) 0xBFC00000)
+
+/**
+ * @brief Initial user-mode stack pointer (top of stack minus 4 bytes).
+ */
+#define USER_INITIAL_STACK_POINTER   0xBFFFFFFC
+
 #define CPU_EFLAGS_BASE_FLAG               0x2
 #define CPU_EFLAGS_FLAG_CARRY              0x1
 #define CPU_EFLAGS_FLAG_PARITY             0x4
@@ -97,30 +112,46 @@ extern struct processManagerState process_manager_state;
 extern struct ProcessControlBlock _process_list[PROCESS_COUNT_MAX];
 
 /**
- * Get currently running process PCB pointer
- * 
- * @return Will return NULL if there's no running process
+ * @brief Get the PCB for the process currently marked as RUNNING.
+ *
+ * @return Pointer to the running PCB or NULL if no process is active.
  */
 struct ProcessControlBlock* process_get_current_running_pcb_pointer(void);
 
 /**
- * Create new user process and setup the virtual address space.
- * All available return code is defined with macro "PROCESS_CREATE_*"
- * 
- * @note          This procedure assumes no reentrancy in ISR
- * @param request Appropriate read request for the executable
- * @return        Process creation return code
+ * @brief Load an EXT2 executable into a fresh address space and enqueue it.
+ *
+ * The routine allocates a PCB slot, clones the kernel page directory, maps
+ * 4 MiB frames for code/data and the high user stack, loads the binary using
+ * the supplied EXT2 request, and seeds the initial CPU context so the
+ * scheduler can perform a ring-3 context switch.
+ *
+ * @note This procedure assumes no reentrancy in ISR context.
+ * @param request EXT2 read request describing the executable to load.
+ * @return PROCESS_CREATE_* status code describing the result.
  */
 int32_t process_create_user_process(struct EXT2DriverRequest request);
 
 /**
- * Destroy process then release page directory and process control block
- * 
- * @param pid Process ID to delete
- * @return    True if process destruction success
+ * @brief Destroy a process, release its frames, and recycle the PCB slot.
+ *
+ * @param pid Process identifier to tear down.
+ * @return true if destruction succeeds; false if the PID is unknown.
  */
 bool process_destroy(uint32_t pid);
-int32_t exec(uint32_t parent_inode,char name[]);
+
+/**
+ * @brief Spawn a program referenced by `name` under `parent_inode`.
+ */
+int32_t exec(uint32_t parent_inode, char name[]);
+
+/**
+ * @brief Terminate a process by PID (user-facing syscall helper).
+ */
 bool kill(uint32_t pid);
-void ps();
+
+/**
+ * @brief Dump active process names to the framebuffer (debug helper).
+ */
+void ps(void);
 #endif

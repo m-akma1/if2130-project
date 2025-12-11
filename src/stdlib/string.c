@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <stddef.h>
+#include <stdbool.h>
 #include "header/stdlib/string.h"
 
 void* memset(void *s, int c, size_t n) {
@@ -43,10 +44,11 @@ void *memmove(void *dest, const void *src, size_t n) {
 
     return dest;
 }
-int strlen(const char *str) {
-	int len = 0;
-	while (str[len] != '\0') {
-		len++;
-	}
-	return len;
+
+size_t strlen(const char *s) {
+    size_t len = 0;
+    while (s[len] != '\0') {
+        len++;
+    }
+    return len;
 }

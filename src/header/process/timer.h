@@ -14,5 +14,9 @@
 #define PIT_COMMAND_VALUE (PIT_COMMAND_VALUE_BINARY_MODE | PIT_COMMAND_VALUE_OPR_SQUARE_WAVE | PIT_COMMAND_VALUE_ACC_LOHIBYTE | PIT_COMMAND_VALUE_CHANNEL)
 
 #define PIT_CHANNEL_0_DATA_PIO 0x40
+
+/**
+ * @brief Program PIT channel 0 for `PIT_TIMER_FREQUENCY` Hz and unmask IRQ0.
+ */
 void activate_timer_interrupt(void);
 #endif
