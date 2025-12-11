@@ -39,6 +39,11 @@ int ungetc(int c);
  */
 char get(void);
 
+/**
+ * @brief Retrieve modifier flags captured with the last getchar() event.
+ */
+uint16_t get_last_keyboard_modifiers(void);
+
 ssize_t read_line(char *buf, size_t len);
 ssize_t getline(char **lineptr, size_t *bufsize);
 

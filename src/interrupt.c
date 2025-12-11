@@ -59,7 +59,10 @@ static void syscall(struct InterruptFrame frame) {
             *((uint32_t*) frame.cpu.general.ecx) = fs_syscall_delete((struct EXT2DriverRequest*) frame.cpu.general.ebx);
             break;
         case SYSCALL_KEYBOARD_BUFFER:
-            get_keyboard_buffer((char*) frame.cpu.general.ebx);
+            get_keyboard_buffer(
+                (char*) frame.cpu.general.ebx,
+                (uint16_t*) frame.cpu.general.ecx
+            );
             break;
         case SYSCALL_PUTCHAR:
             framebuffer_putchar((char) frame.cpu.general.ebx);

@@ -43,6 +43,7 @@ struct StringScanCtx {
 };
 
 static int stdin_unget_char = STDIO_EOF;
+static uint16_t last_keyboard_modifiers = 0;
 
 static void framebuffer_write(const char *buf, size_t len);
 static void stdout_sink_emit(char ch, void *ctx);
@@ -60,6 +61,7 @@ static void format_pointer(struct PrintState *state, uint32_t value, int width, 
 static int vformat(struct PrintState *state, const char *fmt, va_list args);
 
 static char keyboard_read_char(void);
+static bool should_echo(char ch);
 static int digit_value(int c);
 static void consume_input_whitespace(struct ScanSource *source);
 static int source_get(struct ScanSource *source);
@@ -368,14 +370,33 @@ static int vformat(struct PrintState *state, const char *fmt, va_list args) {
     return state->count;
 }
 
+static bool should_echo(char ch) {
+    unsigned char value = (unsigned char) ch;
+    if (value >= 0x80) {
+        return false;
+    }
+    if ((value >= 0x20 && value <= 0x7E) || ch == '\n' || ch == '\r' || ch == '\t') {
+        return true;
+    }
+    return ch == '\b';
+}
+
 static char keyboard_read_char(void) {
     char ch = 0;
+    uint16_t modifiers = 0;
     syscall(SYSCALL_KEYBOARD_ACTIVATE, 0, 0, 0);
     while (!ch) {
-        syscall(SYSCALL_KEYBOARD_BUFFER, (uint32_t) &ch, 0, 0);
+        syscall(SYSCALL_KEYBOARD_BUFFER, (uint32_t) &ch, (uint32_t) &modifiers, 0);
     }
-    putchar(ch);
+    last_keyboard_modifiers = modifiers;
+    if (should_echo(ch)) {
+        putchar(ch);
+    }
     return ch;
+}
+
+uint16_t get_last_keyboard_modifiers(void) {
+    return last_keyboard_modifiers;
 }
 
 static int digit_value(int c) {
