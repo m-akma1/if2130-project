@@ -1,261 +1,387 @@
 #include <stdint.h>
 #include <stdbool.h>
+
 #include "stdio.h"
 #include "syscall.h"
-#include "../header/filesystem/ext2.h"
 #include "../header/driver/disk.h"
 #include "../header/stdlib/string.h"
 #include "../header/stdlib/stdlib.h"
+#include "cmd/user-shell.h"
+
+// Helpers ------------------------------------------------
+
+#define ARRAY_SIZE(arr) (sizeof(arr) / sizeof((arr)[0]))
 
 /**
- * @brief Retrieve the human-readable name stored after a directory entry header.
- * @param entry Pointer to the directory entry metadata.
- * @return Pointer to the first character of the entry name.
+ * @brief Initiate the shell
+ * @param ctx Current working directory (context)
  */
-char *get_entry_name(void *entry){
-    //strukturnya tuh, [EXT2DirectoryEntry][name][padding], biar ukuran string name tuh bisa berubah ubah, ga statis
-    return (char *) entry + sizeof(struct EXT2DirectoryEntry);
+static void shell_init(struct ShellContext *ctx) {
+    ctx->cwd_inode = ROOT_INODE;
+    shell_path_reset(ctx);
+    printf("Welcome to shell\n");
 }
 
 /**
- * @brief Access a directory entry located at a specific byte offset.
- * @param ptr   Base pointer to the directory block buffer.
- * @param offset Byte offset where the entry resides.
- * @return Pointer to the EXT2 directory entry structure.
+ * Print the shell prompt: current directory and user (TODO: multi user support)
  */
-struct EXT2DirectoryEntry *get_directory_entry(void *ptr, uint32_t offset){
-    return (struct EXT2DirectoryEntry *) ((uint8_t *) ptr + offset);
+static void shell_prompt(const struct ShellContext *ctx) {
+    printf("user@TeiOS:%s$ ", ctx->cwd_path);
 }
 
-/**
- * @brief Obtain the next directory entry based on the current record length.
- * @param entry Pointer to the current EXT2 directory entry.
- * @return Pointer to the next entry in the same block.
- */
-struct EXT2DirectoryEntry *get_next_directory_entry(struct EXT2DirectoryEntry *entry){
-    return (struct EXT2DirectoryEntry *) ((uint8_t *) entry + entry->rec_len);
-}
-
-/**
- * @brief Print file contents to the console.
- * @param filename     Null-terminated filename to read.
- * @param currentnode  Inode of the directory containing the file.
- */
-void cat(char *filename,int currentnode){
-    struct BlockBuffer bl[2] = {0};
-    struct EXT2DriverRequest request = {
-        .buf          = bl,
-        .name         = filename,
-        .parent_inode = currentnode,
-        .buffer_size  = BLOCK_SIZE * 16,
-        .name_len     = strlen(filename),
-    };
-    int32_t retcode = fread((uint32_t) &request);
-    if (retcode == 0) {
-        puts((char *) bl);
-    } else {
-        puts("Error reading file\n");
+static int tokenize(char *line, char **argv, int max_tokens) {
+    int count = 0;
+    char *state = NULL;
+    char *token = strtok_r(line, " \t", &state);
+    while (token != NULL && count < max_tokens) {
+        argv[count++] = token;
+        token = strtok_r(NULL, " \t", &state);
     }
-    puts("\n");
+    return count;
 }
 
+// --------------------------------------------------------
+
+const struct CommandSpec g_shell_commands[] = {
+    {"cd",    cmd_cd,    "cd [dir]",           "Change the current directory"},
+    {"ls",    cmd_ls,    "ls [dir]",           "List directory contents"},
+    {"mkdir", cmd_mkdir, "mkdir <name>",       "Create a directory"},
+    {"cat",   cmd_cat,   "cat <file>",         "Print file contents"},
+    {"cp",    cmd_cp,    "cp <src> <dst>",     "Copy a file"},
+    {"rm",    cmd_rm,    "rm <name>",          "Delete a file or empty directory"},
+    {"mv",    cmd_mv,    "mv <old> <new>",     "Rename a file within the current directory"},
+    {"find",  cmd_find,  "find <needle>",      "Recursively search for names"},
+    {"grep",  cmd_grep,  "grep <pat> <file>",  "Print lines containing a pattern"},
+    {"help",  cmd_help,  "help",               "Show available commands"},
+};
+
+const size_t g_shell_command_count = ARRAY_SIZE(g_shell_commands);
+
 /**
- * @brief List directory entries in the current inode.
- * @param currentnode Inode number of the active directory.
+ * @brief Main entry for the shell process
+ * 
+ * 1. Initiate the shell 
+ * 2. Print prompt
+ * 3. Read user input
+ * 4. Tokenize input
+ * 5. Find and execute command
+ * 6. Repeat :)
  */
-void ls(int currentnode){
-    struct BlockBuffer bl[2] = {0};
-    struct EXT2DriverRequest request = {
-        .buf          = bl,
-        .name         = ".",
-        .parent_inode = currentnode,
-        .buffer_size  = BLOCK_SIZE * 16,
-        .name_len     = 1,
-        .is_directory = true,
-    };
-    int retcode;
-    syscall(SYSCALL_FS_READ_DIR, (uint32_t) &request, (uint32_t) &retcode, 0);
+int main(void) {
+    struct ShellContext ctx;
+    shell_init(&ctx);
 
-    if (retcode != 0) {
-        puts("Error reading directory\n");
-        return;
-    }
+    char line[INPUT_MAX];
+    char *argv[TOKEN_MAX];
 
-    uint8_t *buffer = (uint8_t *) request.buf;
-    uint32_t offset = 0;
-
-    while (offset < request.buffer_size) {
-        struct EXT2DirectoryEntry *entry = get_directory_entry(buffer, offset);
-
-        if (entry->rec_len == 0 || entry->inode == 0) {
-            break;
+    while (true) {
+        shell_prompt(&ctx);
+        ssize_t read = read_line(line, sizeof(line));
+        if (read < 0) {
+            continue;
+        }
+        strtrim(line);
+        if (line[0] == '\0') {
+            continue;
         }
 
-        if (entry->rec_len < sizeof(struct EXT2DirectoryEntry)) {
-            break;
+        int argc = tokenize(line, argv, TOKEN_MAX);
+        if (argc == 0) {
+            continue;
         }
 
-        if (entry->name_len > 0) {
-            char *name = get_entry_name(entry);
-            struct FBAttribute attr = {
-                .color    = 0x7b,
-                .len      = entry->name_len,
-                .Atcursor = 1
-            };
-            syscall(SYSCALL_FRAMEBUFFER_PUTS, (uint32_t) name, (uint32_t) &attr, 0);
-            puts(" ");
-        }
-
-        offset += entry->rec_len;
-    }
-    puts("\n");
-}
-
-/**
- * @brief Change the working directory by updating the current inode.
- * @param dirname      Target directory name.
- * @param currentnode  Pointer to the current inode value to update.
- */
-void cd(char dirname[], int *currentnode){
-    struct BlockBuffer bl[2] = {0};
-    struct EXT2DriverRequest request = {
-        .buf          = bl,
-        .name         = dirname,
-        .parent_inode = *currentnode,
-        .buffer_size  = BLOCK_SIZE * 16,
-        .name_len     = strlen(dirname),
-        .is_directory = true,
-    };
-    int retcode;
-    syscall(SYSCALL_FS_READ_DIR, (uint32_t) &request, (uint32_t) &retcode, 0);
-
-    if (retcode != 0) {
-        puts("Directory not found\n");
-        return;
-    }
-
-    struct EXT2DirectoryEntry *entry = get_directory_entry(request.buf, 0);
-    *currentnode = entry->inode;
-}
-
-/**
- * @brief Create a new directory below the current inode.
- * @param dirname     Name of the directory to create.
- * @param currentnode Inode number of the parent directory.
- */
-void mkdir(char dirname[], int currentnode){
-    struct BlockBuffer bl = {0};
-    struct EXT2DriverRequest request = {
-        .buf          = &bl,
-        .name         = dirname,
-        .parent_inode = currentnode,
-        .buffer_size  = BLOCK_SIZE,
-        .name_len     = strlen(dirname),
-        .is_directory = true,
-    };
-    int retcode;
-    syscall(SYSCALL_FS_WRITE, (uint32_t) &request, (uint32_t) &retcode, 0);
-    if (retcode != 0) {
-        puts("Error creating directory\n");
-    }
-}
-
-/**
- * @brief Recursively search for files matching a name starting from current inode.
- * @param filename    Target filename to match.
- * @param currentnode Inode to begin searching.
- * @param path        Accumulated path prefix (must include trailing slash).
- */
-void find(char *filename,int currentnode,char *path){
-    struct BlockBuffer bl[2] = {0};
-    struct EXT2DriverRequest request = {
-        .buf          = bl,
-        .name         = ".",
-        .parent_inode = currentnode,
-        .buffer_size  = BLOCK_SIZE * 16,
-        .name_len     = 1,
-        .is_directory = true,
-    };
-    int retcode;
-    syscall(SYSCALL_FS_READ_DIR, (uint32_t) &request, (uint32_t) &retcode, 0);
-
-    if (retcode != 0) {
-        puts("Error reading directory\n");
-        return;
-    }
-
-    uint8_t *buffer = (uint8_t *) request.buf;
-    uint32_t offset = 0;
-
-    while (offset < request.buffer_size) {
-        struct EXT2DirectoryEntry *entry = get_directory_entry(buffer, offset);
-
-        if (entry->rec_len == 0 || entry->inode == 0) {
-            break;
-        }
-
-        if (entry->rec_len < sizeof(struct EXT2DirectoryEntry)) {
-            break;
-        }
-
-        if (entry->file_type == EXT2_FT_DIR && entry->name_len > 0) {
-            size_t base_len  = strlen(path);
-            size_t name_len  = entry->name_len;
-            size_t total_len = base_len + name_len + 2;
-            char path2[total_len];
-            memcpy(path2, path, base_len);
-            memcpy(path2 + base_len, get_entry_name(entry), name_len);
-            path2[base_len + name_len] = '/';
-            path2[base_len + name_len + 1] = '\0';
-            find(filename, entry->inode, path2);
-        }
-
-        if (entry->name_len > 0) {
-            char *name = get_entry_name(entry);
-            if (!memcmp(name, filename, entry->name_len) && strlen(filename) == entry->name_len) {
-                puts(path);
-                struct FBAttribute attr = {
-                    .color    = 0x7b,
-                    .len      = entry->name_len,
-                    .Atcursor = 1
-                };
-                syscall(SYSCALL_FRAMEBUFFER_PUTS, (uint32_t) name, (uint32_t) &attr, 0);
-                puts("\n");
+        bool handled = false;
+        for (size_t i = 0; i < g_shell_command_count; i++) {
+            if (strcmp(argv[0], g_shell_commands[i].name) == 0) {
+                g_shell_commands[i].handler(&ctx, argc, argv);
+                handled = true;
+                break;
             }
         }
 
-        offset += entry->rec_len;
-    }
-}
-
-/**
- * @brief Minimal shell main loop handling filesystem and process commands.
- * @return Zero (not expected to exit in normal operation).
- */
-int main(void) {
-    char buf[999];
-    puts("hai\n");
-    int currentnode = 1;
-    while (1){
-        gets(buf);
-        if (strncmp(buf, "cat", 3) == 0){
-            cat(buf + 4, currentnode);
-        } else if (strncmp(buf, "ls", 2) == 0){
-            ls(currentnode);
-        } else if (strncmp(buf, "cd", 2) == 0){
-            cd(buf + 3, &currentnode);
-        } else if (strncmp(buf, "mkdir", 5) == 0){
-            mkdir(buf + 6, currentnode);
-        } else if (strncmp(buf, "find", 4) == 0){
-            find(buf + 5, currentnode, "/");
-        } else if (strncmp(buf, "ps", 2) == 0){
-            syscall(SYSCALL_PROCESS_LIST, 0, 0, 0);
-        } else if (strncmp(buf, "kill", 4) == 0){
-            syscall(SYSCALL_PROCESS_KILL, (uint32_t) atoi(buf + 5), 0, 0);
+        if (!handled) {
+            printf("Unknown command: %s\n", argv[0]);
         }
     }
     return 0;
 }
 
+bool shell_copy_component(const char *input, char *out, size_t *len_out) {
+    if (input == NULL) {
+        return false;
+    }
+    size_t len = strnlen_s(input, EXT2_MAX_NAME);
+    if (len == 0) {
+        return false;
+    }
+    if (len == EXT2_MAX_NAME && input[len] != '\0') {
+        return false;
+    }
+    memcpy(out, input, len);
+    out[len] = '\0';
+    if (len_out != NULL) {
+        *len_out = len;
+    }
+    return true;
+}
 
+bool shell_is_special_dir_entry(const char *name) {
+    return (strcmp(name, ".") == 0) || (strcmp(name, "..") == 0);
+}
 
+const char *shell_fs_error_string(int code) {
+    switch (code) {
+        case 0:  return "ok";
+        case 1:  return "not found";
+        case 2:  return "invalid state";
+        case 3:  return "parent invalid";
+        case 4:  return "insufficient space";
+        default: return "unknown";
+    }
+}
+
+struct EXT2DirectoryEntry *shell_dir_entry_at(uint8_t *buffer, size_t buf_size, size_t offset) {
+    if (buffer == NULL) {
+        return NULL;
+    }
+    if (offset + sizeof(struct EXT2DirectoryEntry) > buf_size) {
+        return NULL;
+    }
+    return (struct EXT2DirectoryEntry *) (buffer + offset);
+}
+
+char *shell_dir_entry_name_ptr(struct EXT2DirectoryEntry *entry) {
+    return (char *) entry + sizeof(struct EXT2DirectoryEntry);
+}
+
+bool shell_prepare_request(
+    struct EXT2DriverRequest *req, 
+    uint32_t parent_inode, 
+    const char *name,
+    size_t name_len, 
+    bool is_dir, 
+    void *buf, 
+    uint32_t buf_size
+) {
+    if (name_len == 0 || name_len > EXT2_MAX_NAME) {
+        return false;
+    }
+    req->buf = buf;
+    req->name = (char *) name;
+    req->name_len = (uint8_t) name_len;
+    req->parent_inode = parent_inode;
+    req->buffer_size = buf_size;
+    req->is_directory = is_dir;
+    return true;
+}
+
+int shell_load_directory(
+    uint32_t inode, 
+    uint8_t *buffer, 
+    size_t buf_size, 
+    uint32_t *out_inode
+) {
+    static const char dot[] = ".";
+    struct EXT2DriverRequest request;
+    if (!shell_prepare_request(&request, inode, dot, 1, true, buffer, (uint32_t) buf_size)) {
+        return -1;
+    }
+    int status = fread_dir((uint32_t) &request);
+    if (status == 0 && out_inode != NULL) {
+        struct EXT2DirectoryEntry *entry = shell_dir_entry_at(buffer, buf_size, 0);
+        if (entry != NULL) {
+            *out_inode = entry->inode;
+        }
+    }
+    return status;
+}
+
+int shell_load_child_directory(
+    uint32_t parent_inode, 
+    const char *name, 
+    uint8_t *buffer, 
+    size_t buf_size, 
+    uint32_t *out_inode
+) {
+    char name_buf[EXT2_MAX_NAME + 1];
+    size_t len = 0;
+    if (!shell_copy_component(name, name_buf, &len)) {
+        return -1;
+    }
+    struct EXT2DriverRequest request;
+    if (!shell_prepare_request(&request, parent_inode, name_buf, len, true, buffer, (uint32_t) buf_size)) {
+        return -1;
+    }
+    int status = fread_dir((uint32_t) &request);
+    if (status == 0 && out_inode != NULL) {
+        struct EXT2DirectoryEntry *entry = shell_dir_entry_at(buffer, buf_size, 0);
+        if (entry != NULL) {
+            *out_inode = entry->inode;
+        }
+    }
+    return status;
+}
+
+struct EXT2DirectoryEntry *shell_find_entry(
+    uint8_t *buffer, 
+    size_t buf_size, 
+    const char *name
+) {
+    size_t target_len = strlen(name);
+    size_t offset = 0;
+    while (offset + sizeof(struct EXT2DirectoryEntry) <= buf_size) {
+        struct EXT2DirectoryEntry *entry = shell_dir_entry_at(buffer, buf_size, offset);
+        if (entry == NULL) {
+            break;
+        }
+        if (entry->rec_len < sizeof(struct EXT2DirectoryEntry) ||
+            offset + entry->rec_len > buf_size ||
+            entry->inode == 0) {
+            break;
+        }
+        size_t entry_len = entry->name_len;
+        if (entry_len == target_len && entry_len <= EXT2_MAX_NAME) {
+            char temp[EXT2_MAX_NAME + 1];
+            memcpy(temp, shell_dir_entry_name_ptr(entry), entry_len);
+            temp[entry_len] = '\0';
+            if (strcmp(temp, name) == 0) {
+                return entry;
+            }
+        }
+        offset += entry->rec_len;
+    }
+    return NULL;
+}
+
+void shell_print_directory_listing(uint8_t *buffer, size_t buf_size) {
+    size_t offset = 0;
+    while (offset + sizeof(struct EXT2DirectoryEntry) <= buf_size) {
+        struct EXT2DirectoryEntry *entry = shell_dir_entry_at(buffer, buf_size, offset);
+        if (entry == NULL) {
+            break;
+        }
+        if (entry->rec_len < sizeof(struct EXT2DirectoryEntry) ||
+            offset + entry->rec_len > buf_size ||
+            entry->inode == 0) {
+            break;
+        }
+        size_t name_len = entry->name_len;
+        if (name_len > 0 && name_len <= EXT2_MAX_NAME) {
+            char name[EXT2_MAX_NAME + 1];
+            memcpy(name, shell_dir_entry_name_ptr(entry), name_len);
+            name[name_len] = '\0';
+            if (!shell_is_special_dir_entry(name)) {
+                printf("%s%s\n", name, (entry->file_type == EXT2_FT_DIR) ? "/" : "");
+            }
+        }
+        offset += entry->rec_len;
+    }
+}
+
+void shell_path_reset(struct ShellContext *ctx) {
+    ctx->cwd_path[0] = '/';
+    ctx->cwd_path[1] = '\0';
+}
+
+void shell_path_push(struct ShellContext *ctx, const char *segment) {
+    if (segment == NULL || segment[0] == '\0') {
+        return;
+    }
+    size_t current_len = strlen(ctx->cwd_path);
+    size_t segment_len = strlen(segment);
+    if (current_len == 1 && ctx->cwd_path[0] == '/') {
+        if (1 + segment_len >= PATH_BUFFER_SIZE) {
+            printf("Path too long\n");
+            return;
+        }
+        snprintf(ctx->cwd_path, PATH_BUFFER_SIZE, "/%s", segment);
+    } else {
+        if (current_len + 1 + segment_len >= PATH_BUFFER_SIZE) {
+            printf("Path too long\n");
+            return;
+        }
+        ctx->cwd_path[current_len] = '/';
+        memcpy(&ctx->cwd_path[current_len + 1], segment, segment_len + 1);
+    }
+}
+
+void shell_path_pop(struct ShellContext *ctx) {
+    size_t len = strlen(ctx->cwd_path);
+    if (len <= 1) {
+        shell_path_reset(ctx);
+        return;
+    }
+    char *last = strrchr(ctx->cwd_path, '/');
+    if (last == ctx->cwd_path) {
+        shell_path_reset(ctx);
+    } else if (last != NULL) {
+        *last = '\0';
+    }
+}
+
+int shell_read_file_into(
+    uint32_t parent_inode, 
+    const char *name, 
+    uint8_t *buffer, 
+    uint32_t buffer_size
+) {
+    char name_buf[EXT2_MAX_NAME + 1];
+    size_t len = 0;
+    if (!shell_copy_component(name, name_buf, &len)) {
+        return -1;
+    }
+    struct EXT2DriverRequest request;
+    if (!shell_prepare_request(&request, parent_inode, name_buf, len, false, buffer, buffer_size)) {
+        return -1;
+    }
+    return fread((uint32_t) &request);
+}
+
+int shell_write_file_from(
+    uint32_t parent_inode, 
+    const char *name, 
+    const void *buffer, 
+    uint32_t size
+) {
+    char name_buf[EXT2_MAX_NAME + 1];
+    size_t len = 0;
+    if (!shell_copy_component(name, name_buf, &len)) {
+        return -1;
+    }
+    struct EXT2DriverRequest request;
+    if (!shell_prepare_request(&request, parent_inode, name_buf, len, false, (void *) buffer, size)) {
+        return -1;
+    }
+    return fwrite((uint32_t) &request);
+}
+
+int shell_delete_entry(uint32_t parent_inode, const char *name) {
+    char name_buf[EXT2_MAX_NAME + 1];
+    size_t len = 0;
+    if (!shell_copy_component(name, name_buf, &len)) {
+        return -1;
+    }
+    struct EXT2DriverRequest request;
+    if (!shell_prepare_request(&request, parent_inode, name_buf, len, false, NULL, 0)) {
+        return -1;
+    }
+    return fdelete((uint32_t) &request);
+}
+
+int shell_rename_entry_in_dir(uint32_t parent_inode, const char *old_name, const char *new_name) {
+    char old_buf[EXT2_MAX_NAME + 1];
+    char new_buf[EXT2_MAX_NAME + 1];
+    size_t old_len = 0;
+    size_t new_len = 0;
+    if (!shell_copy_component(old_name, old_buf, &old_len)) {
+        return -1;
+    }
+    if (!shell_copy_component(new_name, new_buf, &new_len)) {
+        return -1;
+    }
+    struct EXT2DriverRequest request;
+    if (!shell_prepare_request(&request, parent_inode, old_buf, old_len, false, new_buf, (uint32_t) new_len)) {
+        return -1;
+    }
+    return frename((uint32_t) &request);
+}
